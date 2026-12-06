@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  windows-shell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish shell
+        run: |
+          dotnet publish shell/PromptPocket.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+          Copy-Item -Recurse ui out/ui
+
+      - name: Run scripted demo and capture frames
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:TEMP "PromptPocket\shell-events.ndjson"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $p = Start-Process -FilePath ".\out\PromptPocket.exe" -ArgumentList "--demo" -PassThru
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          for ($i = 0; $i -lt 16; $i++) {
+            Start-Sleep -Milliseconds 500
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("frame_$($i.ToString('D2')).png")
+            $g.Dispose(); $bmp.Dispose()
+            if ($p.HasExited) { break }
+          }
+          $p.WaitForExit(15000)
+
+      - name: Verify event sequence
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:TEMP "PromptPocket\shell-events.ndjson"
+          if (-not (Test-Path $log)) { throw "event log missing: $log" }
+          $c = Get-Content $log -Raw
+          foreach ($need in @('"ready"', '"size"')) {
+            if ($c -notmatch [regex]::Escape($need)) { throw "missing event $need" }
+          }
+          "events ok"
+
+      - name: Assemble demo video
+        run: |
+          choco install ffmpeg --no-progress -y | Select-Object -Last 1
+          ffmpeg -y -framerate 2 -i frame_%02d.png -vf "scale=1280:-2" -pix_fmt yuv420p promptpocket-demo.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-captures
+          path: |
+            frame_*.png
+            promptpocket-demo.mp4
+            out/PromptPocket.exe
