@@ -1,3 +1,12 @@
+/* Cadence fonts, bundled locally (OFL): Inter, Nunito, Geist Mono */
+@font-face{font-family:Inter;font-weight:400;src:url(vendor/fonts/inter-latin-400-normal-C38fXH4l.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;font-weight:500;src:url(vendor/fonts/inter-latin-500-normal-Cerq10X2.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;font-weight:600;src:url(vendor/fonts/inter-latin-600-normal-LgqL8muc.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Inter;font-weight:700;src:url(vendor/fonts/inter-latin-700-normal-Yt3aPRUw.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:800;src:url(vendor/fonts/nunito-latin-800-normal-Dz8SOQK_.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Nunito;font-weight:900;src:url(vendor/fonts/nunito-latin-900-normal-BVB1fGs6.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Geist Mono";font-weight:500;src:url(vendor/fonts/geist-mono-latin-500-normal-YINYabwD.woff2) format("woff2");font-display:swap}
+
 /* PromptPocket popup — Cadence design language (tokens from cadence-ui demo), DevLang palette, system dark/light */
 :root{
   --canvas:#F2F1F7; --card:#FFFFFF; --track:#EEEDF3;
@@ -87,7 +96,7 @@ body{
   border-radius:99px; padding:2px 8px; white-space:nowrap;
 }
 .pp-empty{padding:26px 0 22px; text-align:center; color:var(--ink-3); font-size:13px}
-.pp-empty svg{width:20px; height:20px; margin-bottom:6px; opacity:.7}
+.pp-empty > svg{width:20px; height:20px; margin-bottom:6px; opacity:.7}
 
 /* footer */
 .pp-foot{
@@ -107,3 +116,23 @@ body{
   pointer-events:none;
 }
 .pp-toast.on{opacity:1}
+
+/* Cadence motion: short 150ms transform/background transitions */
+.pp-row{transition:background .15s, transform .15s, box-shadow .15s}
+.pp-row:active{transform:scale(.995)}
+.pp-chip{transition:background .15s}
+.pp-ic{transition:background .15s}
+.pp-ic svg{transition:color .15s}
+
+/* Tempo mascot states */
+.pp-hero{
+  display:flex; align-items:center; gap:12px;
+  padding:2px 16px 8px; color:var(--ink-2); font-size:12.5px;
+}
+.pp-hero .tempo-host{flex:0 0 44px}
+.pp-hero b{color:var(--ink); font-weight:600}
+.pp-empty .tempo-host{margin:0 auto 4px; display:block}
+@media (prefers-reduced-motion: reduce){
+  .pp-card{animation:none}
+  .pp-row, .pp-chip, .pp-ic, .pp-ic svg{transition:none}
+}

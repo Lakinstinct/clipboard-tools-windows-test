@@ -49,3 +49,9 @@ shows the expected sequence. Real-keyboard paste is verified on a physical PC
 Cadence design language (tokens from the Cadence UI demo): warm neutrals,
 orange brand accent (#C4421B light / #FF7A4D dark), 24px card radius, layered
 soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
+
+## Credits
+
+Tempo mascot and the Cadence design language come from
+[Cadence](https://github.com/ashwingopalsamy/Cadence) (Apache-2.0). Fonts:
+Inter, Nunito, Geist Mono (all OFL). Icons: Lucide (ISC). See NOTICE.

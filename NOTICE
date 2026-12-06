@@ -1,0 +1,21 @@
+PromptPocket
+============
+
+This product includes assets from third-party open-source projects:
+
+Tempo mascot and Cadence design language (ui/vendor/tempo/tempo-bridge.js,
+design tokens in ui/popup.css)
+  From Cadence - https://github.com/ashwingopalsamy/Cadence
+  License: Apache License 2.0
+  tempo-bridge.js also bundles React (c) Meta Platforms, MIT License.
+
+Inter font (ui/vendor/fonts/inter-*.woff2)
+  (c) rsms - https://rsms.me/inter - SIL Open Font License 1.1
+
+Nunito font (ui/vendor/fonts/nunito-*.woff2)
+  (c) The Nunito Project Authors - SIL Open Font License 1.1
+
+Geist Mono font (ui/vendor/fonts/geist-mono-*.woff2)
+  (c) Vercel - SIL Open Font License 1.1
+
+Icons: Lucide (https://lucide.dev), ISC License, redrawn inline in ui/popup.js.

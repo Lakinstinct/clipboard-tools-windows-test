@@ -12,6 +12,7 @@ try{
   document.documentElement.dataset.theme = d ? 'dark' : 'light';
 }catch(e){}
 </script>
+<script defer src="vendor/tempo/tempo-bridge.js"></script>
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -21,6 +22,10 @@ try{
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <input class="pp-input" id="q" type="text" placeholder="Search snippets, links, prompts" autocomplete="off" spellcheck="false" aria-label="Search">
       <span class="pp-kbd">esc</span>
+    </div>
+    <div class="pp-hero" id="hero" style="display:none">
+      <span class="tempo-host" data-pose="wave" data-size="44"></span>
+      <div><b>Your pocket is full.</b> Pick a snippet below, or keep typing to filter.</div>
     </div>
     <div class="pp-list" id="list" role="listbox" aria-label="Matches"></div>
     <div class="pp-foot">

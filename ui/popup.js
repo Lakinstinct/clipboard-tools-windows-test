@@ -62,7 +62,7 @@
     var items = state.items.slice(0, MAX_ROWS);
     var html = '';
     if (!items.length) {
-      html = '<div class="pp-empty">' + ICONS.search + '<div>No matches</div></div>';
+      html = '<div class="pp-empty"><span class="tempo-host" data-pose="sleepy" data-size="120"></span><div>No matches</div></div>';
     } else {
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
@@ -77,6 +77,8 @@
           + '</div>';
       }
     }
+    var hero = document.getElementById('hero');
+    if (hero) hero.style.display = (!state.query && items.length) ? 'flex' : 'none';
     list.innerHTML = html;
     count.textContent = state.items.length ? (Math.min(state.selected, items.length) + '/' + state.items.length) : '';
     if (input.value !== state.query) input.value = state.query;
