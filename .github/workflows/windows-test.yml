@@ -19,7 +19,8 @@ jobs:
           Copy-Item phrases.txt hh\phrases.txt
           $c = Get-Content hh\example_settings.ini -Raw
           $c = $c -replace '(?m)^word_list_files=.*$', 'word_list_files=phrases.txt'
-          $c = $c -replace '(?m)^try_caret=.*$', 'try_caret=1'
+          $c = $c -replace '(?m)^hotstring_files=.*$', 'hotstring_files='
+          $c = $c -replace '(?m)^min_show_length=.*$', 'min_show_length=3'
           $c | Set-Content hh\settings.ini
           Get-Content hh\settings.ini | Select -First 40
       - name: Start hotstring_hints
