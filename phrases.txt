@@ -7,3 +7,10 @@ https://workboard.example/links
 Lakshan I R, phone and address note
 My GitHub username is Lakinstinct
 Prompt: act as a senior reviewer and list the top 3 risks
+summarize the following text in 5 bullet points
+write a professional email reply to the message below
+fix the grammar and keep my tone, return only the corrected text
+explain this code step by step like I am a beginner
+lakshan I R, phone and address note
+my GitHub username is Lakinstinct
+prompt: act as a senior reviewer and list the top 3 risks
