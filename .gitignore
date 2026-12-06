@@ -1,0 +1,5 @@
+bin/
+obj/
+out/
+frame_*.png
+*.mp4
