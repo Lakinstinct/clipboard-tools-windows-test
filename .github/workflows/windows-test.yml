@@ -96,12 +96,16 @@ jobs:
         run: |
           choco install autohotkey ffmpeg -y --no-progress
           New-Item -ItemType Directory -Force ex | Out-Null
-          Invoke-WebRequest https://github.com/srnafi/EX-Expander/releases/latest/download/EX-Expander.exe -OutFile ex\EX-Expander.exe
-          (Get-Item ex\EX-Expander.exe).Length
+          Invoke-WebRequest https://github.com/srnafi/EX-Expander/releases/download/1.0.0/EX-Expander-Setup.exe -OutFile ex\setup.exe
+          (Get-Item ex\setup.exe).Length
+          Start-Process ex\setup.exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=C:\exx" -Wait
+          Get-ChildItem C:\exx, "$env:LOCALAPPDATA\Programs" -Recurse -Filter *.exe -ErrorAction SilentlyContinue | Select FullName
       - name: Start EX-Expander
         shell: pwsh
         run: |
-          Start-Process ex\EX-Expander.exe
+          $e = Get-ChildItem C:\exx, "$env:LOCALAPPDATA\Programs", "C:\Program Files*" -Recurse -Filter EX-Expander.exe -ErrorAction SilentlyContinue | Select -First 1
+          $e.FullName
+          Start-Process $e.FullName
           Start-Sleep 8
           Get-Process | Where-Object { $_.Name -like "EX-Exp*" } | Format-Table Name, Id
       - name: Record and type
