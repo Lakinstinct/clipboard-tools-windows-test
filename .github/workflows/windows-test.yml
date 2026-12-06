@@ -17,18 +17,11 @@ jobs:
           git clone --depth 1 https://github.com/henrystern/hotstring_hints.git hh
           git -C hh log -1 --format=%H | Tee-Object out-commit.txt
           Copy-Item phrases.txt hh\phrases.txt
-          @"
-          [Settings]
-          word_list_files=phrases.txt
-          hotstring_files=
-          run_files=0
-          filtered_applications=
-          filter_type=ignore
-          min_show_length=3
-          min_suggestion_length=3
-          try_caret=1
-          end_char=
-          "@ | Set-Content hh\settings.ini
+          $c = Get-Content hh\example_settings.ini -Raw
+          $c = $c -replace '(?m)^word_list_files=.*$', 'word_list_files=phrases.txt'
+          $c = $c -replace '(?m)^try_caret=.*$', 'try_caret=1'
+          $c | Set-Content hh\settings.ini
+          Get-Content hh\settings.ini | Select -First 40
       - name: Start hotstring_hints
         shell: pwsh
         run: |
@@ -81,6 +74,8 @@ jobs:
           Copy-Item th_err.log, th_out.log out -ErrorAction SilentlyContinue
           Get-ChildItem "$env:LOCALAPPDATA\TypingHelper" | Format-Table Name, Length
           Copy-Item "$env:LOCALAPPDATA\TypingHelper\_debug.log" out -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:LOCALAPPDATA\TypingHelper" | Out-File out\th_dir.txt
+          Get-ChildItem "$env:LOCALAPPDATA\TypingHelper\typing_*.txt" | ForEach-Object { Get-Content $_ } | Out-File out\th_typing_log.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,7 +102,7 @@ jobs:
           $e.FullName
           Start-Process $e.FullName
           Start-Sleep 8
-          Get-Process | Where-Object { $_.Name -like "EX-Exp*" } | Format-Table Name, Id
+          Get-Process | Where-Object { $_.Name -like "EX-Exp*" } | Format-Table Name, Id | Out-String | Tee-Object out-proc.txt
       - name: Record and type
         shell: pwsh
         run: ./scripts/record.ps1 -Scenario ex
