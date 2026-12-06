@@ -8,7 +8,9 @@ $ff = Start-Process ffmpeg -ArgumentList "-y -f gdigrab -framerate 8 -draw_mouse
 Start-Sleep 3
 $ahk = (Get-Command AutoHotkey64.exe -ErrorAction SilentlyContinue).Source
 if (-not $ahk) { $ahk = "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe" }
-Start-Process $ahk -ArgumentList "scripts\type.ahk $Scenario" -WorkingDirectory (Get-Location) -Wait -NoNewWindow
+$d = Start-Process $ahk -ArgumentList "scripts\type.ahk $Scenario" -WorkingDirectory (Get-Location) -PassThru
+$d.WaitForExit(60000) | Out-Null
+if (-not $d.HasExited) { "driver still running after 60s" ; Stop-Process -Id $d.Id -Force }
 Start-Sleep 2
 $ff.WaitForExit(($Seconds + 10) * 1000) | Out-Null
 if (Test-Path result_text.txt) { Copy-Item result_text.txt out\result_text.txt; Get-Content out\result_text.txt }
