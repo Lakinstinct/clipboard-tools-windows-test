@@ -1,0 +1,221 @@
+#Requires AutoHotkey v2.0
+; The engine: tracks typing, ranks notes, drives a presenter, pastes on accept.
+; Pure logic lives in Matcher/Ranker/Store; this class owns the OS-facing state machine.
+
+class Engine {
+    __New(store, settings, presenter) {
+        this.store := store
+        this.cfg := settings
+        this.ui := presenter
+        this.chars := []            ; characters typed since the buffer was last reset
+        this.items := []
+        this.sel := 1
+        this.visible := false
+        this.paused := false
+        this.dismissed := false     ; Esc pressed: stay quiet until the buffer resets
+        this.hwnd := 0
+        this.busy := false
+        this.lastError := ""
+    }
+
+    Query => this.Join(this.chars)
+
+    Join(a) {
+        s := ""
+        for c in a
+            s .= c
+        return s
+    }
+
+    Log(ev) {
+        if this.cfg["logFile"] != ""
+            try FileAppend(Json.Stringify(ev, "", "") "`n", this.cfg["logFile"], "UTF-8")
+        if this.cfg["headless"]
+            Engine.Stdout(Json.Stringify(ev, "", ""))
+    }
+
+    static Stdout(line) {
+        static out := ""
+        if !out
+            out := FileOpen("*", "w", "UTF-8-RAW")
+        out.Write(line "`n")
+        out.Read(0)
+    }
+
+    ; ---- input events -------------------------------------------------
+    OnChar(c) {
+        if this.busy || this.paused
+            return
+        if Ord(c) < 32 || Ord(c) = 127
+            return this.Reset()
+        ctx := Win.ActiveCtx()
+        if ctx["hwnd"] != this.hwnd {
+            this.Reset()
+            this.hwnd := ctx["hwnd"]
+        }
+        if this.chars.Length >= 64
+            this.chars.RemoveAt(1)
+        this.chars.Push(c)
+        this.Refresh(ctx)
+    }
+
+    OnBackspace() {
+        if this.busy || this.paused
+            return
+        if this.chars.Length {
+            this.chars.Pop()
+            this.Refresh()
+        }
+    }
+
+    Reset() {
+        this.chars := []
+        this.dismissed := false
+        this.Hide()
+    }
+
+    ; ---- core ---------------------------------------------------------
+    TriggerQuery() {
+        q := this.Query
+        if this.cfg["triggerMode"] = "prefix" {
+            p := this.cfg["triggerPrefix"]
+            pos := InStr(q, p, , -1)
+            if !pos
+                return ""
+            q := SubStr(q, pos + StrLen(p))
+        }
+        return q
+    }
+
+    Refresh(ctx := "") {
+        if this.dismissed || this.paused
+            return this.Hide()
+        q := this.TriggerQuery()
+        if StrLen(q) < this.cfg["minChars"]
+            return this.Hide()
+        if !IsObject(ctx)
+            ctx := Win.ActiveCtx()
+        if Win.IsExcluded(ctx, this.cfg["excludeApps"])
+            return this.Hide()
+        if this.cfg["skipPasswordFields"] && Win.IsPasswordField()
+            return this.Hide()
+        try {
+            this.items := Ranker.Rank(this.store, q, ctx, this.cfg["maxResults"])
+        } catch as e {
+            this.lastError := e.Message
+            this.Log(Map("event", "error", "message", e.Message))
+            return this.Hide()
+        }
+        if this.items.Length = 0
+            return this.Hide()
+        this.sel := Min(this.sel, this.items.Length)
+        if !this.visible
+            this.sel := 1
+        this.Show(q)
+    }
+
+    Show(q) {
+        pos := Win.CaretPos()
+        this.visible := true
+        if this.ui.HasOwnProp("query")
+            this.ui.query := q
+        this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
+        this.Log(Map("event", "show", "query", q, "selected", this.sel, "top", this.items[1]["id"], "count", this.items.Length))
+    }
+
+    Hide() {
+        if !this.visible
+            return
+        this.visible := false
+        this.items := []
+        this.sel := 1
+        this.ui.Hide()
+        this.Log(Map("event", "hide"))
+    }
+
+    Move(d) {
+        if !this.visible
+            return
+        n := this.items.Length
+        this.sel := Mod(this.sel - 1 + d + n, n) + 1
+        pos := Win.CaretPos()
+        this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
+        this.Log(Map("event", "select", "selected", this.sel, "id", this.items[this.sel]["id"]))
+    }
+
+    SelectIndex(i) {
+        if this.visible && i >= 1 && i <= this.items.Length {
+            this.sel := i
+            pos := Win.CaretPos()
+            this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
+        }
+    }
+
+    Dismiss() {
+        this.dismissed := true
+        this.Hide()
+        this.Log(Map("event", "dismiss"))
+    }
+
+    Accept(id := "") {
+        if !this.visible
+            return false
+        it := id = "" ? this.items[this.sel] : ""
+        if id != ""
+            for x in this.items
+                if x["id"] = id
+                    it := x
+        if !IsObject(it)
+            return false
+        ; with a prefix trigger the prefix is erased too
+        erase := this.chars.Length
+        this.busy := true
+        this.Hide()
+        ok := Win.PasteText(it["text"], erase, this.cfg["clipboardRestoreMs"])
+        this.chars := []
+        this.dismissed := false
+        SetTimer(() => (this.busy := false), -120)
+        if ok {
+            try this.store.Record(it["id"])
+            this.Log(Map("event", "paste", "id", it["id"], "erased", erase))
+        } else
+            this.Log(Map("event", "error", "message", "clipboard unavailable"))
+        return ok
+    }
+
+    SetPaused(p) {
+        this.paused := p ? true : false
+        this.Reset()
+        this.Log(Map("event", this.paused ? "paused" : "resumed"))
+    }
+
+    Reload() {
+        try {
+            this.store.Load()
+            this.Log(Map("event", "reloaded", "notes", this.store.notes.Length))
+        } catch as e {
+            this.lastError := e.Message
+            this.Log(Map("event", "error", "message", "notes.json: " e.Message))
+        }
+    }
+
+    ; JSON command from a UI (headless) or CLI
+    Command(text) {
+        try c := Json.Parse(text)
+        catch
+            return
+        if !(c is Map) || !c.Has("cmd")
+            return
+        switch c["cmd"] {
+            case "pick": this.Accept(c.Has("id") ? c["id"] : "")
+            case "nav": this.SelectIndex(c.Has("index") ? Integer(c["index"]) : 0)
+            case "close": this.Dismiss()
+            case "pause": this.SetPaused(true)
+            case "resume": this.SetPaused(false)
+            case "reload": this.Reload()
+            case "ready":
+                this.Log(Map("event", "theme", "mode", this.cfg["theme"] = "auto" ? "system" : this.cfg["theme"]))
+            case "quit": ExitApp()
+        }
+    }
+}

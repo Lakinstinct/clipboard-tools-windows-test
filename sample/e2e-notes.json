@@ -1,0 +1,6 @@
+{"notes":[
+ {"id":"deploy","title":"Deploy command","text":"npm run deploy -- --prod","tags":["dev"]},
+ {"id":"thanks","text":"Thanks for reaching out, I will reply soon.","tags":["email"]},
+ {"id":"alpha","title":"Alpha two","text":"alpha second note","tags":["t"]},
+ {"id":"alpha1","title":"Alpha one","text":"alpha first note","tags":["t"]}
+]}

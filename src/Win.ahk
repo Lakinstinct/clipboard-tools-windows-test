@@ -1,0 +1,74 @@
+#Requires AutoHotkey v2.0
+; Windows helpers: caret position, active app, password-field detection, clipboard-safe paste.
+
+class Win {
+    ; Returns Map("x","y") in screen pixels: bottom-left of the caret, else A_CaretX/Y, else mouse.
+    static CaretPos() {
+        P := A_PtrSize
+        cb := 24 + 6 * P
+        info := Buffer(cb, 0)
+        NumPut("UInt", cb, info, 0)
+        if DllCall("GetGUIThreadInfo", "UInt", 0, "Ptr", info) {
+            hwndCaret := NumGet(info, 8 + 5 * P, "Ptr")
+            left := NumGet(info, 8 + 6 * P, "Int")
+            bottom := NumGet(info, 8 + 6 * P + 12, "Int")
+            right := NumGet(info, 8 + 6 * P + 8, "Int")
+            if hwndCaret && (right > left || bottom > 0) {
+                pt := Buffer(8, 0)
+                NumPut("Int", left, pt, 0), NumPut("Int", bottom, pt, 4)
+                if DllCall("ClientToScreen", "Ptr", hwndCaret, "Ptr", pt)
+                    return Map("x", NumGet(pt, 0, "Int"), "y", NumGet(pt, 4, "Int"))
+            }
+        }
+        if A_CaretX != "" && A_CaretY != ""
+            return Map("x", A_CaretX, "y", A_CaretY)
+        CoordMode("Mouse", "Screen")
+        MouseGetPos(&mx, &my)
+        return Map("x", mx, "y", my)
+    }
+
+    static ActiveCtx() {
+        try {
+            hwnd := WinExist("A")
+            return Map("hwnd", hwnd, "exe", WinGetProcessName(hwnd), "title", WinGetTitle(hwnd))
+        }
+        return Map("hwnd", 0, "exe", "", "title", "")
+    }
+
+    static IsPasswordField() {
+        try {
+            h := ControlGetFocus("A")
+            if h && (ControlGetStyle(h) & 0x20)       ; ES_PASSWORD
+                return InStr(WinGetClass(h), "Edit") ? true : false
+        }
+        return false
+    }
+
+    static IsExcluded(ctx, list) {
+        for e in list
+            if ctx["exe"] != "" && StrLower(ctx["exe"]) = StrLower(e)
+                return true
+        return false
+    }
+
+    ; Pastes text over the last `erase` typed characters, then restores the previous clipboard.
+    static PasteText(text, erase, restoreMs := 450) {
+        saved := ClipboardAll()
+        A_Clipboard := ""
+        A_Clipboard := text
+        if !ClipWait(1) {
+            A_Clipboard := saved
+            return false
+        }
+        if erase > 0
+            Send("{Backspace " erase "}")
+        Send("^v")
+        SetTimer(() => (A_Clipboard := saved), -Max(150, restoreMs))
+        return true
+    }
+
+    static SystemIsLight() {
+        try return RegRead("HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") = 1
+        return true
+    }
+}

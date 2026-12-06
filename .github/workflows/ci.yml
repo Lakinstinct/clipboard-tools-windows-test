@@ -1,0 +1,41 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AutoHotkey v2.0.19 (pinned)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.19/AutoHotkey_2.0.19.zip -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk
+          Get-ChildItem ahk
+      - name: Unit tests
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\unit.ahk" -Wait -PassThru -NoNewWindow
+          if (Test-Path tests\unit-results.txt) { Get-Content tests\unit-results.txt }
+          exit $p.ExitCode
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      - name: End-to-end (Notepad + real keys) with screen recording
+        shell: pwsh
+        run: |
+          $rec = Start-Process ffmpeg -ArgumentList "-y","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","e2e.mp4" -PassThru -WindowStyle Hidden -RedirectStandardInput NUL
+          Start-Sleep 2
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\e2e.ahk","$PWD\ahk\AutoHotkey64.exe" -Wait -PassThru
+          Start-Sleep 1
+          Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue
+          if (Test-Path tests\e2e-results.txt) { Get-Content tests\e2e-results.txt }
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            e2e.mp4
+            tests/*-results.txt
+            ${{ runner.temp }}/pp-e2e/events.log

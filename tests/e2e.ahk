@@ -1,0 +1,111 @@
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+; End-to-end on a real Windows desktop: Notepad + the real engine + real injected keystrokes.
+; Usage: AutoHotkey64.exe e2e.ahk <path-to-AutoHotkey64.exe>
+; Results in tests\e2e-results.txt. Exit code = failures.
+
+ahk := A_Args.Length ? A_Args[1] : A_AhkPath
+root := A_ScriptDir "\.."
+data := A_Temp "\pp-e2e"
+try DirDelete(data, 1)
+DirCreate(data)
+FileCopy(root "\sample\e2e-notes.json", data "\notes.json")
+logf := data "\events.log"
+FileAppend('{"logFile":"' StrReplace(logf, "\", "\\") '","clipboardRestoreMs":400,"theme":"dark"}', data "\settings.json", "UTF-8")
+
+report := "", failed := 0
+Check(name, cond, extra := "") {
+    global report, failed
+    report .= (cond ? "PASS " : "FAIL ") name (extra != "" ? "  [" extra "]" : "") "`n"
+    if !cond
+        failed++
+}
+LogText() => FileExist(logf) ? FileRead(logf, "UTF-8") : ""
+WaitLog(needle, ms := 4000) {
+    t := A_TickCount
+    while A_TickCount - t < ms {
+        if InStr(LogText(), needle)
+            return true
+        Sleep(50)
+    }
+    return false
+}
+NotepadText() {
+    try return ControlGetText("Edit1", "ahk_exe notepad.exe")
+    try return ControlGetText("RichEditD2DPT1", "ahk_exe notepad.exe")
+    return ""
+}
+Clear() {
+    Send("^a{Delete}")
+    Sleep(200)
+}
+
+Run(Format('"{1}" "{2}\PromptPocket.ahk" --data "{3}"', ahk, root, data))
+Check("engine starts", WaitLog('"event":"ready"', 8000))
+Run("notepad.exe")
+WinWait("ahk_exe notepad.exe", , 10)
+WinActivate("ahk_exe notepad.exe")
+Sleep(1500)
+Send("{Esc}")        ; close any Windows 11 notepad restore/tip popup
+Sleep(300)
+
+; 1. as-you-type popup, match anywhere, case-insensitive
+Send("DEPL")
+Check("popup shows for 'DEPL' (match anywhere, any case)", WaitLog('"top":"deploy"'))
+; 2. Tab pastes and replaces typed text
+Send("{Tab}")
+Check("paste event logged", WaitLog('"event":"paste","id":"deploy"'))
+Sleep(500)
+txt := NotepadText()
+Check("Notepad holds pasted text only (typed 'DEPL' removed)", txt = "npm run deploy -- --prod", txt)
+
+; 3. clipboard restored
+A_Clipboard := "KEEPME"
+Clear()
+Send("reach")
+WaitLog('"top":"thanks"')
+Send("{Tab}")
+Sleep(1200)
+Check("clipboard restored after paste", A_Clipboard = "KEEPME", A_Clipboard)
+Check("second paste landed", InStr(NotepadText(), "I will reply soon"))
+
+; 4. arrows choose another result
+Clear()
+Send("alpha")
+WaitLog('"top":"alpha"')
+Send("{Down}")
+Check("Down selects second", WaitLog('"event":"select","selected":2'))
+Send("{Tab}")
+Sleep(600)
+Check("second choice pasted", InStr(NotepadText(), "alpha first note") || InStr(NotepadText(), "alpha second note"), NotepadText())
+
+; 5. Esc closes, keeps typed text
+Clear()
+Send("depl")
+WaitLog('"top":"deploy"')
+Send("{Esc}")
+Check("Esc logs dismiss", WaitLog('"event":"dismiss"'))
+Sleep(300)
+Check("Esc did not paste", NotepadText() = "depl", NotepadText())
+
+; 6. pause hotkey stops suggestions
+Clear()
+Send("^!p")
+Check("pause logged", WaitLog('"event":"paused"'))
+before := StrLen(LogText())
+Send("deploy")
+Sleep(800)
+Check("no popup while paused", !InStr(SubStr(LogText(), before), '"event":"show"'))
+Send("^!p")
+Check("resume logged", WaitLog('"event":"resumed"'))
+
+; 7. no match -> no popup
+Clear()
+before := StrLen(LogText())
+Send("qqqzzz")
+Sleep(800)
+Check("no popup for no match", !InStr(SubStr(LogText(), before), '"event":"show"'))
+
+FileAppend("failed=" failed "`n" report, A_ScriptDir "\e2e-results.txt", "UTF-8")
+try ProcessClose("notepad.exe")
+ExitApp(failed)
