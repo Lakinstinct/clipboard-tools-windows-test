@@ -1,0 +1,9 @@
+Summarize the following text in 5 bullet points
+Write a professional email reply to the message below
+Fix the grammar and keep my tone, return only the corrected text
+Explain this code step by step like I am a beginner
+https://github.com/lakshanir8
+https://workboard.example/links
+Lakshan I R, phone and address note
+My GitHub username is Lakinstinct
+Prompt: act as a senior reviewer and list the top 3 risks

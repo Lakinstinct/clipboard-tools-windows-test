@@ -1,0 +1,114 @@
+name: windows-clipboard-tools-test
+on:
+  workflow_dispatch:
+jobs:
+  hotstring_hints:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AutoHotkey v2 and ffmpeg
+        shell: pwsh
+        run: |
+          choco install autohotkey ffmpeg -y --no-progress
+          Get-ChildItem "C:\Program Files\AutoHotkey" -Recurse -Filter *.exe | Select -First 10 FullName
+      - name: Get hotstring_hints
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/henrystern/hotstring_hints.git hh
+          git -C hh log -1 --format=%H | Tee-Object out-commit.txt
+          Copy-Item phrases.txt hh\phrases.txt
+          @"
+          [Settings]
+          word_list_files=phrases.txt
+          hotstring_files=
+          run_files=0
+          filtered_applications=
+          filter_type=ignore
+          min_show_length=3
+          min_suggestion_length=3
+          try_caret=1
+          end_char=
+          "@ | Set-Content hh\settings.ini
+      - name: Start hotstring_hints
+        shell: pwsh
+        run: |
+          $ahk = "C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe"
+          if (-not (Test-Path $ahk)) { $ahk = (Get-ChildItem "C:\Program Files\AutoHotkey" -Recurse -Filter AutoHotkey64.exe | Select -First 1).FullName }
+          Start-Process $ahk -ArgumentList "hotstring_hints.ahk" -WorkingDirectory "$PWD\hh"
+          Start-Sleep 5
+          Get-Process | Where-Object { $_.Name -like "AutoHotkey*" } | Format-Table Name, Id
+      - name: Record and type
+        shell: pwsh
+        run: ./scripts/record.ps1 -Scenario hints
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hotstring_hints
+          path: out
+  typing_helper:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        shell: pwsh
+        run: |
+          choco install autohotkey ffmpeg -y --no-progress
+          git clone --depth 1 https://github.com/skps2000/typing-helper.git th
+          git -C th log -1 --format=%H
+          pip install pynput pyperclip pystray Pillow comtypes rapidfuzz platformdirs sv-ttk customtkinter
+          $d = "$env:LOCALAPPDATA\TypingHelper"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item phrases.txt "$d\phrases.txt"
+      - name: Start typing-helper
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList "typing_helper.py" -WorkingDirectory "$PWD\th" -RedirectStandardError th_err.log -RedirectStandardOutput th_out.log
+          Start-Sleep 8
+          Get-Process python | Format-Table Id, MainWindowTitle
+          Get-Content th_err.log -ErrorAction SilentlyContinue
+      - name: Record and type
+        shell: pwsh
+        run: ./scripts/record.ps1 -Scenario th
+      - name: Logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item th_err.log, th_out.log out -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:LOCALAPPDATA\TypingHelper" | Format-Table Name, Length
+          Copy-Item "$env:LOCALAPPDATA\TypingHelper\_debug.log" out -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: typing_helper
+          path: out
+  ex_expander:
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        shell: pwsh
+        run: |
+          choco install autohotkey ffmpeg -y --no-progress
+          New-Item -ItemType Directory -Force ex | Out-Null
+          Invoke-WebRequest https://github.com/srnafi/EX-Expander/releases/latest/download/EX-Expander.exe -OutFile ex\EX-Expander.exe
+          (Get-Item ex\EX-Expander.exe).Length
+      - name: Start EX-Expander
+        shell: pwsh
+        run: |
+          Start-Process ex\EX-Expander.exe
+          Start-Sleep 8
+          Get-Process | Where-Object { $_.Name -like "EX-Exp*" } | Format-Table Name, Id
+      - name: Record and type
+        shell: pwsh
+        run: ./scripts/record.ps1 -Scenario ex
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ex_expander
+          path: out
