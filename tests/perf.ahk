@@ -9,6 +9,8 @@ OnError((e, m) => (FileAppend("CRASH " e.Message " line " e.Line "`n", A_ScriptD
 ; Speed check on N synthetic notes. Writes measured numbers to tests\perf-results.txt.
 ; Fails only on a generous regression bound (keystroke match < 100 ms); the numbers themselves are the result.
 
+TP(m) => FileAppend(Round(A_TickCount - T00) " ms: " m "`n", A_ScriptDir "\perf-progress.txt", "UTF-8")
+T00 := A_TickCount
 N := A_Args.Length ? Integer(A_Args[1]) : 10000
 words := StrSplit("deploy server invoice customer meeting report budget alpha beta gamma delta release branch commit review ticket email signature address phone number account password reset token build test staging production database backup restore monitor alert queue worker cache index search filter", " ")
 dir := A_Temp "\pp-perf-" A_TickCount
@@ -18,6 +20,7 @@ failed := 0
 
 ; build notes.json (this is the import workload)
 Random(1, 1)
+TP("start")
 parts := []
 loop N {
     t := ""
@@ -29,12 +32,16 @@ txt := '{"notes":['
 for i, p in parts
     txt .= (i > 1 ? "," : "") p
 txt .= "]}"
+TP("json text built")
 FileAppend(txt, dir "\notes.json", "UTF-8")
+TP("notes.json written")
 
 DLL := A_ScriptDir "\..\lib\sqlite3.dll"
+TP("before open")
 s := Store(dir, DLL)
 t0 := QPC()
 s.Open()
+TP("opened")
 tMig := QPC() - t0
 out .= "open+migrate (" N " notes): " Round(tMig, 1) " ms`n"
 if s.count != N {

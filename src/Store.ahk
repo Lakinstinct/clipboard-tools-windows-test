@@ -4,6 +4,11 @@
 ;
 ; Note shape (Map): id, title, text, tags[], apps[], uses, last (yyyyMMddHHmmss or "")
 
+TP2(m) {
+    if EnvGet("PP_TRACE") != ""
+        FileAppend(A_TickCount " " m "`n", EnvGet("PP_TRACE"), "UTF-8")
+}
+
 class Store {
     static SCHEMA_VERSION := 1
 
@@ -202,7 +207,9 @@ class Store {
 
     ; ---- migration ----------------------------------------------------
     ImportJson(path) {
+        TP2("import: read")
         doc := Json.Parse(FileRead(path, "UTF-8"))
+        TP2("import: parsed")
         if !(doc is Map) || !doc.Has("notes") || !(doc["notes"] is Array)
             throw Error('notes.json needs {"notes":[...]}')
         seen := Map()
@@ -214,6 +221,7 @@ class Store {
                 throw Error("duplicate note id '" id "' in notes.json")
             seen[id] := 1
         }
+        TP2("import: validated")
         this.db.Begin()
         try {
             for i, raw in doc["notes"] {
