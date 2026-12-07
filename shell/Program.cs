@@ -150,11 +150,11 @@ internal sealed class PopupContext : ApplicationContext
         var itemsGit = new[] { itemsAll[0], itemsAll[1] };
         var seq = new (int ms, string json)[]
         {
-            (600,  JsonSerializer.Serialize(new { @event = "results", query = "", selected = 1, x = 120, y = 140, items = itemsAll })),
-            (2600, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 1, x = 120, y = 140, items = itemsGit })),
-            (4200, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 2, x = 120, y = 140, items = itemsGit })),
-            (5600, JsonSerializer.Serialize(new { @event = "hide" })),
-            (6800, JsonSerializer.Serialize(new { @event = "quit" }))
+            (1500, JsonSerializer.Serialize(new { @event = "results", query = "", selected = 1, x = 120, y = 140, items = itemsAll })),
+            (3600, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 1, x = 120, y = 140, items = itemsGit })),
+            (5200, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 2, x = 120, y = 140, items = itemsGit })),
+            (6800, JsonSerializer.Serialize(new { @event = "hide" })),
+            (8200, JsonSerializer.Serialize(new { @event = "quit" }))
         };
         var t = new System.Windows.Forms.Timer { Interval = 100 };
         var started = Environment.TickCount;
@@ -182,6 +182,7 @@ internal sealed class PopupForm : Form
     private readonly PopupContext _ctx;
     private CoreWebView2Controller? _ctl;
     private bool _coreReady;
+    private readonly System.Collections.Generic.List<string> _pending = new();
     private Size _contentSize = new(600, 220);
 
     public PopupForm(Options opt, PopupContext ctx)
@@ -236,11 +237,17 @@ internal sealed class PopupForm : Form
         };
         core.Navigate("https://promptpocket.local/index.html");
         _coreReady = true;
+        lock (_pending)
+        {
+            foreach (var line in _pending) HandleEngineLine(line);
+            _pending.Clear();
+        }
     }
 
     internal void HandleEngineLine(string line)
     {
-        if (string.IsNullOrWhiteSpace(line) || !_coreReady) return;
+        if (string.IsNullOrWhiteSpace(line)) return;
+        if (!_coreReady) { lock (_pending) { _pending.Add(line); } return; }
         JsonDocument doc;
         try { doc = JsonDocument.Parse(line); } catch { return; }
         using (doc)
