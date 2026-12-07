@@ -63,6 +63,19 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 
 ## Status (milestone log, newest first)
 
+### M7 - Demo video (Dec 7, 2026) - pushed
+- tests/demo-video.ahk: paced demo (real Notepad + real engine + real shell),
+  slow keystrokes so each step is readable; .github/workflows/demo-video.yml
+  records the desktop at 10 fps (gdigrab, frag moov), crops to the Notepad
+  area, scales to 1280 wide, x264. Runs only when a commit message contains
+  [video], keeping routine pushes lean.
+- Proven (run 47743440821): popup follows the caret while "depl" is typed,
+  Tab pastes, Down selects the second "alp" match and Tab pastes it, "zzz"
+  shows nothing, Esc dismisses. The mp4 is ~150 KB for 27 s.
+- Real vs scripted: the app (engine + shell + UI) is the real build and the
+  Notepad is real; the keystrokes are synthetic (SendLevel 1), not a physical
+  keyboard.
+
 ### M6 - Caret-follow + true rounded corners (Dec 7, 2026) - pushed
 - Engine (6373cb2) merged into plan-ab: unbuffered stdout, one `results`
   event per keystroke, and a `caret` event ~50 ms later when the caret moves.

@@ -39,11 +39,14 @@ jobs:
           Start-Sleep 2
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\demo-video.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
           if (-not $p.WaitForExit(75000)) { $p.Kill(); Write-Host "DEMO TIMEOUT" }
-          Start-Sleep 2
-          if (-not $rec.WaitForExit(45000)) { Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue }
+          # Stop the recorder as soon as the demo ends so the video has no dead tail.
+          # The frag moov flags keep the truncated file playable.
+          Start-Sleep 1
+          Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue
+          $rec.WaitForExit(15000)
           $prog = Join-Path $env:TEMP "pp-demo\demo-progress.txt"
           if (Test-Path $prog) { Copy-Item $prog demo-progress.txt; Get-Content demo-progress.txt }
-          ffmpeg -nostdin -y -i raw.mp4 -vf "crop=900:620:0:40,scale=1280:-2" -c:v libx264 -crf 23 -preset fast -pix_fmt yuv420p -movflags +faststart promptpocket-demo.mp4
+          ffmpeg -nostdin -y -ss 3.5 -i raw.mp4 -vf "crop=900:620:0:40,scale=1280:-2" -c:v libx264 -crf 23 -preset fast -pix_fmt yuv420p -movflags +faststart promptpocket-demo.mp4
           Get-Item promptpocket-demo.mp4 | Format-Table Name,Length
 
       - uses: actions/upload-artifact@v4
