@@ -68,8 +68,9 @@ internal sealed class PopupContext : ApplicationContext
         _opt = opt;
         Directory.CreateDirectory(Path.GetDirectoryName(opt.LogPath)!);
         _form = new PopupForm(opt, this);
-        // Stay hidden until the first results event - an empty popup must never
-        // appear over the user's work.
+        // Park offscreen at 1x1 instead of hiding: WebView2 throttles rendering
+        // (rAF, size events) in a hidden window, which broke CI. Offscreen keeps
+        // the page fully alive while nothing shows over the user's work.
         if (opt.Demo) StartDemo(); else StartEngine();
     }
 
@@ -183,6 +184,7 @@ internal sealed class PopupForm : Form
     private readonly PopupContext _ctx;
     private CoreWebView2Controller? _ctl;
     private bool _coreReady;
+    private bool _parked;
     private readonly System.Collections.Generic.List<string> _pending = new();
     private Size _contentSize = new(600, 220);
 
@@ -193,10 +195,11 @@ internal sealed class PopupForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
+        _parked = true;
         BackColor = Color.Magenta;          // punched out by TransparencyKey
         TransparencyKey = Color.Magenta;
-        Location = new Point(opt.X, opt.Y);
-        Size = new Size(opt.Width + 40, 260);
+        Location = new Point(-32000, -32000);
+        Size = new Size(8, 8);
         _ = InitAsync();
     }
 
@@ -258,13 +261,17 @@ internal sealed class PopupForm : Form
             switch (kind)
             {
                 case "results":
+                    Size = _contentSize;
                     if (ev.TryGetProperty("x", out var x) && ev.TryGetProperty("y", out var y))
                         Location = PlaceNearCaret(new Point(x.GetInt32(), y.GetInt32()));
-                    Size = _contentSize;
-                    Visible = true;
+                    _parked = false;
                     Forward(ev);
                     break;
-                case "hide": Visible = false; Forward(ev); break;
+                case "hide":
+                    _parked = true;
+                    Location = new Point(-32000, -32000);
+                    Forward(ev);
+                    break;
                 case "theme": Forward(ev); break;
                 case "quit": Application.Exit(); break;
             }
