@@ -63,6 +63,23 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 
 ## Status (milestone log, newest first)
 
+### M6 - Caret-follow + true rounded corners (Dec 7, 2026) - pushed
+- Engine (6373cb2) merged into plan-ab: unbuffered stdout, one `results`
+  event per keystroke, and a `caret` event ~50 ms later when the caret moves.
+- Shell moves the popup on `caret` without touching items; integration test
+  asserts it.
+- Popup window is clipped to the card with a rounded SetWindowRgn region (the
+  UI reports the card rect + radius in physical px). The color-key
+  transparency left a black rectangle on the runner; the region clips cleanly.
+  The outer drop shadow is replaced by an inset hairline ring, since a region
+  clips anything outside the card.
+- Proven (CI run 47741908841, green, real Notepad + real engine + real shell):
+  placements 72 -> 104 -> 96 follow the caret per keystroke; query text in the
+  UI matches the typed text each keystroke; frames show the card floating
+  under the caret with clean rounded corners, no backdrop.
+- Not proven: real physical keyboard, real PC (shadow rendering, other apps),
+  SmartScreen, password-field skip in browsers.
+
 ### M5 - Plan A + Plan B merge (Dec 7, 2026) - pushed
 - Branch `plan-ab` merges the engine (plan-a-engine) and the popup UI + shell
   (plan-b-ui). Shell adapted to the authoritative engine contract: UI-to-engine
