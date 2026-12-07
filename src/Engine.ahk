@@ -223,13 +223,32 @@ class Engine {
     }
 
     Reload() {
+        this.Log(Map("event", "reloaded", "notes", this.store.count))
+    }
+
+    NoteItems() {
+        out := []
+        for n in this.store.All()
+            out.Push(Map("id", n["id"], "title", n["title"], "body", n["text"], "tags", n["tags"], "apps", n["apps"],
+                "uses", n["uses"], "last_used", n["last"]))
+        return out
+    }
+
+    NoteOp(op, c) {
+        id := c.Has("id") ? String(c["id"]) : ""
         try {
-            this.store.Load()
-            this.Log(Map("event", "reloaded", "notes", this.store.notes.Length))
+            switch op {
+                case "add": id := this.store.Add(c)
+                case "update": this.store.Update(id, c)
+                case "delete": this.store.Delete(id)
+            }
         } catch as e {
-            this.lastError := e.Message
-            this.Log(Map("event", "error", "message", "notes.json: " e.Message))
+            this.Log(Map("event", "note-ack", "op", op, "ok", 0, "id", id, "error", e.Message))
+            return
         }
+        this.Log(Map("event", "note-ack", "op", op, "ok", 1, "id", id))
+        this.Log(Map("event", "notes", "items", this.NoteItems()))
+        this.Hide()
     }
 
     ; JSON command from a UI (headless) or CLI
@@ -246,6 +265,10 @@ class Engine {
             case "pause": this.SetPaused(true)
             case "resume": this.SetPaused(false)
             case "reload": this.Reload()
+            case "list-notes": this.Log(Map("event", "notes", "items", this.NoteItems()))
+            case "add-note": this.NoteOp("add", c)
+            case "update-note": this.NoteOp("update", c)
+            case "delete-note": this.NoteOp("delete", c)
             case "ready":
                 this.Log(Map("event", "theme", "mode", this.cfg["theme"] = "auto" ? "system" : this.cfg["theme"]))
             case "quit": ExitApp()

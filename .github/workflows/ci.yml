@@ -18,6 +18,13 @@ jobs:
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\unit.ahk" -Wait -PassThru -NoNewWindow
           if (Test-Path tests\unit-results.txt) { Get-Content tests\unit-results.txt }
           exit $p.ExitCode
+      - name: Speed check (10,000 notes)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\perf.ahk","10000" -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(90000)) { Write-Host "PERF HUNG"; $p.Kill() }
+          if (Test-Path tests\perf-results.txt) { Get-Content tests\perf-results.txt }
+          if ($p.ExitCode -ne 0) { exit 1 }
       - name: Engine CLI smoke (parse check, search)
         shell: pwsh
         run: |
@@ -55,5 +62,6 @@ jobs:
             e2e.mp4
             ffmpeg.log
             smoke.*.txt
+            tests/perf-results.txt
             e2e-data/
             tests/*-results.txt

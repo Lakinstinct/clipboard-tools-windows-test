@@ -4,6 +4,7 @@
 #Warn LocalSameAsGlobal, Off
 #Include src\Json.ahk
 #Include src\Settings.ahk
+#Include src\Sqlite.ahk
 #Include src\Store.ahk
 #Include src\Matcher.ahk
 #Include src\Ranker.ahk
@@ -130,14 +131,11 @@ HotIf()
 
 try Hotkey(cfg["pauseHotkey"], (*) => eng.SetPaused(!eng.paused))
 
-SetTimer(() => (nstore.Changed() ? eng.Reload() : 0), 2000)
 
 if !headless {
     A_TrayMenu.Delete()
     A_TrayMenu.Add("Pause / resume", (*) => eng.SetPaused(!eng.paused))
-    A_TrayMenu.Add("Open notes", (*) => Run('notepad.exe "' nstore.notesPath '"'))
-    A_TrayMenu.Add("Reload notes", (*) => eng.Reload())
-    A_TrayMenu.Add("Quit", (*) => ExitApp())
+        A_TrayMenu.Add("Quit", (*) => ExitApp())
     A_IconTip := "PromptPocket"
 }
-eng.Log(Map("event", "ready", "notes", nstore.notes.Length, "version", "0.1.0"))
+eng.Log(Map("event", "ready", "notes", nstore.count, "version", "0.1.0"))
