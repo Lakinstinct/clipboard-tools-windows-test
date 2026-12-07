@@ -23,3 +23,14 @@ Not proven:
 
 ## Run
 `AutoHotkey64.exe PromptPocket.ahk` (data in `%APPDATA%\PromptPocket`: notes.json, settings.json, usage.json).
+
+## Status: SQLite store (CI run 47756037123, green)
+
+Proven on a GitHub Windows runner:
+- unit tests: failed=0 (migration, FTS sync, CRUD, bad JSON, LIKE path, usage)
+- 10,000 notes: open+migrate 4082 ms (one-time), reopen 1.7 ms
+- per-keystroke match: 46-51 ms avg (5 results); no-match 0.1 ms; 2-char LIKE path 11.7 ms
+- CRUD round trip: add 2.5 ms, update 0.4 ms, delete 1.7 ms
+- Notepad e2e (real keys, recording): all PASS with the SQLite store
+
+Not proven: list-notes/add-note/update-note/delete-note over the headless CLI with note-ack events, real physical keyboard, SmartScreen, password-field skip in browsers.
