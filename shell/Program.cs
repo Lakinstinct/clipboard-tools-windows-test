@@ -151,10 +151,10 @@ internal sealed class PopupContext : ApplicationContext
         var seq = new (int ms, string json)[]
         {
             (1500, JsonSerializer.Serialize(new { @event = "results", query = "", selected = 1, x = 120, y = 140, items = itemsAll })),
-            (3600, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 1, x = 120, y = 140, items = itemsGit })),
-            (5200, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 2, x = 120, y = 140, items = itemsGit })),
-            (6800, JsonSerializer.Serialize(new { @event = "hide" })),
-            (8200, JsonSerializer.Serialize(new { @event = "quit" }))
+            (6000, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 1, x = 120, y = 140, items = itemsGit })),
+            (8000, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 2, x = 120, y = 140, items = itemsGit })),
+            (9500, JsonSerializer.Serialize(new { @event = "hide" })),
+            (11000, JsonSerializer.Serialize(new { @event = "quit" }))
         };
         var t = new System.Windows.Forms.Timer { Interval = 100 };
         var started = Environment.TickCount;
