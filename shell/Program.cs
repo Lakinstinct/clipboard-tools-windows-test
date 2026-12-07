@@ -202,6 +202,7 @@ internal sealed class PopupForm : Form
     private CoreWebView2Controller? _ctl;
     private bool _coreReady;
     private bool _parked;
+    private string? _lastResults;   // latest results payload, replayed when the UI reports ready
     private readonly System.Collections.Generic.List<string> _pending = new();
     private Size _contentSize = new(600, 220);
 
@@ -247,6 +248,11 @@ internal sealed class PopupForm : Form
             var ev = doc.RootElement;
             var kind = ev.GetProperty("event").GetString();
             _ctx.Log(ev.Clone());
+            if (kind == "ready" && _lastResults != null)
+            {
+                // UI finished loading: replay results that arrived before it could listen
+                _ctl?.CoreWebView2?.PostWebMessageAsJson(_lastResults);
+            }
             if (kind == "size" && ev.TryGetProperty("w", out var w) && ev.TryGetProperty("h", out var h))
             {
                 _contentSize = new Size(w.GetInt32(), h.GetInt32());
@@ -290,9 +296,11 @@ internal sealed class PopupForm : Form
                         ["w"] = Size.Width, ["h"] = Size.Height,
                         ["caret_x"] = ev.TryGetProperty("x", out var cx) ? cx.GetInt32() : -1,
                         ["caret_y"] = ev.TryGetProperty("y", out var cy) ? cy.GetInt32() : -1 }));
+                    _lastResults = ev.GetRawText();
                     Forward(ev);
                     break;
                 case "hide":
+                    _lastResults = null;
                     _parked = true;
                     Location = new Point(-32000, -32000);
                     Forward(ev);

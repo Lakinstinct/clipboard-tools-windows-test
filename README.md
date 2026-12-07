@@ -70,9 +70,20 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
   `--engine`/`--engine-args` and kills it on exit.
 - One lean CI job: engine unit tests + shell publish + integration test with
   real Notepad and the real engine, frames uploaded.
-- Proven: pending this branch's first CI run.
-- Not proven: real physical keyboard session on a real PC; SmartScreen;
-  password-field skip in browsers.
+- Proven (CI run 47740538104, green, real Notepad + real engine + real shell):
+  engine ready through shell; engine caret x,y reaches the shell and the popup
+  is placed at it (caret 72,129 -> popup 72,129, just below the typed text);
+  popup window is visible; Tab pastes the top match into Notepad; Esc
+  dismisses. Frames int_*.png in the run artifacts show the card under the caret.
+- Bugs found by this run and fixed: (1) the shell form was never Show()n after
+  the offscreen-park change, so the popup never appeared (earlier green runs
+  only asserted size events, not visibility - my miss); (2) results arriving
+  before the UI page finished loading were dropped, now replayed on UI ready.
+- Open: the popup shows a rectangular backdrop (black on the runner) around the
+  rounded card, the color-key transparency does not punch out there; engine
+  stdout arrives in bursts and the query line in the UI can lag one keystroke
+  behind (needs a per-keystroke results event from the engine); real physical
+  keyboard session; SmartScreen; password-field skip in browsers.
 
 ### M4 - Notepad integration test + placement flip (Dec 7, 2026) - pushed
 - driver/NotepadDemo: stands in for the plan-A engine in CI. Launches real
