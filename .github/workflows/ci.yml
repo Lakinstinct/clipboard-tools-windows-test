@@ -24,7 +24,7 @@ jobs:
       - name: End-to-end (Notepad + real keys) with screen recording
         shell: pwsh
         run: |
-          $rec = Start-Process ffmpeg -ArgumentList "-y","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","e2e.mp4" -PassThru -WindowStyle Hidden -RedirectStandardInput NUL
+          $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","e2e.mp4" -PassThru -RedirectStandardError ffmpeg.log
           Start-Sleep 2
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\e2e.ahk","$PWD\ahk\AutoHotkey64.exe" -Wait -PassThru
           Start-Sleep 1
