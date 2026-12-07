@@ -171,13 +171,13 @@ Check("unknown update-note acked with error", RegExMatch(ev, '"error":"unknown n
 Check("list-notes emits notes event with the note", InStr(ev, '"event":"notes"') && InStr(ev, '"stripes and more"'))
 Check("delete-note ok then error on repeat", InStr(ev, '"id":"t1","ok":1,"op":"delete"') && InStr(ev, '"id":"t1","ok":0,"op":"delete"'))
 en.Command('{"cmd":"add-note","id":"x1","title":"Ex","body":"exported body","tags":["t"]}')
-exp := dirE "\\export.json"
-en.Command('{"cmd":"export-notes","path":' Json.Stringify(exp, "", "") '}')
-Check("export writes a notes file", FileExist(exp) && Json.Parse(FileRead(exp, "UTF-8"))["notes"].Length >= 1)
+expPath := dirE "\\export.json"
+en.Command('{"cmd":"export-notes","path":' Json.Stringify(expPath, "", "") '}')
+Check("export writes a notes file", FileExist(expPath) && Json.Parse(FileRead(expPath, "UTF-8"))["notes"].Length >= 1)
 en.Command('{"cmd":"delete-note","id":"x1"}')
-en.Command('{"cmd":"import-notes","path":' Json.Stringify(exp, "", "") '}')
+en.Command('{"cmd":"import-notes","path":' Json.Stringify(expPath, "", "") '}')
 Check("import restores the note", se.Find("x1") != "")
-en.Command('{"cmd":"import-notes","path":' Json.Stringify(exp, "", "") '}')
+en.Command('{"cmd":"import-notes","path":' Json.Stringify(expPath, "", "") '}')
 ev := FileRead(dirE "\\events.log", "UTF-8")
 Check("import skips existing ids", InStr(ev, '"added":0') && InStr(ev, '"skipped":1'))
 en.Command('{"cmd":"import-notes","path":' Json.Stringify(dirE "\\missing.json", "", "") '}')
