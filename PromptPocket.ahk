@@ -14,7 +14,13 @@
 ;   --search <q> [--app <exe>]   print ranked JSON results and exit (no typing hooks)
 ; Add nothing else to this file: logic belongs in src\.
 
+Trace(m) {
+    if EnvGet("PP_TRACE") != ""
+        FileAppend(A_TickCount " " m "`n", EnvGet("PP_TRACE"), "UTF-8")
+}
+Trace("start args=" A_Args.Length)
 DllCall("SetProcessDpiAwarenessContext", "Ptr", -4)
+Trace("dpi done")
 SetKeyDelay(-1)
 SendMode("Input")
 
@@ -35,10 +41,11 @@ while i <= A_Args.Length {
     i++
 }
 
+Trace("args parsed")
 ReportFatal(msg) {
     global dataDir, nogui, headless, searchQ
-    try FileAppend(msg "`\n", dataDir "\engine-error.log", "UTF-8")
-    try FileAppend(msg "`\n", "**", "UTF-8")
+    try FileAppend(msg "`n", dataDir "\engine-error.log", "UTF-8")
+    try FileAppend(msg "`n", "**", "UTF-8")
     if !(nogui || headless || searchQ != "")
         MsgBox(msg, "PromptPocket", 0x10)
 }
@@ -50,12 +57,15 @@ try {
     if headless
         cfg["headless"] := 1
     store := Store(dataDir)
+    Trace("settings ok")
     store.Load()
+    Trace("store ok")
 } catch as e {
     MsgBox("PromptPocket could not start:`n" e.Message, "PromptPocket", 0x10)
     ExitApp(2)
 }
 
+Trace("after init")
 if searchQ != "" {
     r := Ranker.Rank(store, searchQ, Map("exe", appExe, "title", appExe), cfg["maxResults"])
     FileAppend(Json.Stringify(r, "", "") "`n", "*", "UTF-8-RAW")
