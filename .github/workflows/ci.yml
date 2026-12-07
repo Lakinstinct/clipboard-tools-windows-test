@@ -23,9 +23,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force $env:RUNNER_TEMP\ppsmoke | Out-Null
           Copy-Item sample\e2e-notes.json $env:RUNNER_TEMP\ppsmoke\notes.json
-          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","PromptPocket.ahk","--data","$env:RUNNER_TEMP\ppsmoke","--search","depl" -Wait -PassThru -NoNewWindow -RedirectStandardOutput smoke.out.txt -RedirectStandardError smoke.err.txt
-          Get-Content smoke.out.txt; Get-Content smoke.err.txt
-          exit $p.ExitCode
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","PromptPocket.ahk","--data","$env:RUNNER_TEMP\ppsmoke","--search","depl" -PassThru -NoNewWindow -RedirectStandardOutput smoke.out.txt -RedirectStandardError smoke.err.txt
+          if (-not $p.WaitForExit(25000)) { Write-Host "SMOKE HUNG, killing"; $p.Kill() }
+          Write-Host "--- stdout"; Get-Content smoke.out.txt
+          Write-Host "--- stderr"; Get-Content smoke.err.txt
+          Get-ChildItem $env:RUNNER_TEMP\ppsmoke | Format-Table Name,Length
+          Get-Content $env:RUNNER_TEMP\ppsmoke\engine-error.log -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { exit 1 }
       - name: Install ffmpeg
         shell: pwsh
         run: |
