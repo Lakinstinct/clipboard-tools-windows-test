@@ -68,7 +68,8 @@ internal sealed class PopupContext : ApplicationContext
         _opt = opt;
         Directory.CreateDirectory(Path.GetDirectoryName(opt.LogPath)!);
         _form = new PopupForm(opt, this);
-        _form.Show();
+        // Stay hidden until the first results event - an empty popup must never
+        // appear over the user's work.
         if (opt.Demo) StartDemo(); else StartEngine();
     }
 

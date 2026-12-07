@@ -60,9 +60,12 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
   working area, flips above the text line near the screen bottom so it never
   covers what is being typed.
 - CI runs the shell with the harness and captures Notepad + popup frames.
-- Proven: both projects compile (Release, net8.0-windows). CI run pending.
+- Proven (CI run 47736865713, green): real Notepad on the runner, "git" typed
+  by real keystrokes, status bar shows Ln 1 Col 4; live caret read worked;
+  popup rendered below the text line, over Notepad but not covering the typed
+  text; frames notepad_*.png in the run artifacts.
 - Not proven: runner keystrokes are synthesized (SendKeys), not a physical
-  keyboard session; modern-Notepad caret read may fall back to a fixed offset.
+  keyboard session - that proof still needs a real PC.
 
 ### M3 - Cadence design system (Dec 6, 2026) - pushed
 - Tempo mascot with its real canvas animation, 7 poses (wave, plain, sleepy,
