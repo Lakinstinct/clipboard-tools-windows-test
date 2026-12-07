@@ -1,4 +1,6 @@
-# PromptPocket engine (plan A)
+# Clavo engine (plan A)
+
+Product name is Clavo. Internal identifiers (PromptPocket.ahk, window title PromptPocketEngine, %APPDATA%\PromptPocket) are unchanged for now so the UI contract does not break; rename them together with the UI agent.
 
 Floating clipboard for Windows, AutoHotkey v2 (free). As you type, a popup under the caret shows matching notes; Tab pastes, arrows pick, Esc closes. Work in progress, branch `plan-a-engine`.
 

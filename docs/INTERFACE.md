@@ -1,4 +1,4 @@
-# PromptPocket engine interface (v0.1, draft)
+# Clavo engine interface (v0.1, draft)
 
 The engine owns typing capture, caret position, ranking, clipboard save/restore and the paste.
 A UI only renders. Launch headless: `AutoHotkey64.exe PromptPocket.ahk --headless --data <dir>`.
