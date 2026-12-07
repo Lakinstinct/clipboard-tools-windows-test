@@ -18,6 +18,14 @@ jobs:
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\unit.ahk" -Wait -PassThru -NoNewWindow
           if (Test-Path tests\unit-results.txt) { Get-Content tests\unit-results.txt }
           exit $p.ExitCode
+      - name: Engine CLI smoke (parse check, search)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:RUNNER_TEMP\ppsmoke | Out-Null
+          Copy-Item sample\e2e-notes.json $env:RUNNER_TEMP\ppsmoke\notes.json
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","PromptPocket.ahk","--data","$env:RUNNER_TEMP\ppsmoke","--search","depl" -Wait -PassThru -NoNewWindow -RedirectStandardOutput smoke.out.txt -RedirectStandardError smoke.err.txt
+          Get-Content smoke.out.txt; Get-Content smoke.err.txt
+          exit $p.ExitCode
       - name: Install ffmpeg
         shell: pwsh
         run: |
@@ -39,5 +47,7 @@ jobs:
           name: results
           path: |
             e2e.mp4
+            ffmpeg.log
+            smoke.*.txt
             tests/*-results.txt
             ${{ runner.temp }}/pp-e2e/events.log
