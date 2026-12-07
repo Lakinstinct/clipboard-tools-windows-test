@@ -62,7 +62,8 @@ jobs:
           Copy-Item sample\e2e-notes.json $env:TEMP\pp-tray\notes.json
           $log = ($env:TEMP -replace '\\','\\\\') + '\\pp-tray\\events.log'
           '{"logFile":"' + $log + '"}' | Out-File $env:TEMP\pp-tray\settings.json -Encoding utf8
-          $p = Start-Process -FilePath "$PWD\out\PromptPocket.exe" -ArgumentList "--selftest-tray","--log","$env:TEMP\pp-tray\shell-events.ndjson","--engine","$PWD\ahk\AutoHotkey64.exe","--engine-args","$PWD\PromptPocket.ahk --headless --data $env:TEMP\pp-tray" -PassThru
+          $engArgs = '"' + $PWD + '\PromptPocket.ahk --headless --data ' + $env:TEMP + '\pp-tray"'
+          $p = Start-Process -FilePath "$PWD\out\PromptPocket.exe" -ArgumentList "--selftest-tray","--log","$env:TEMP\pp-tray\shell-events.ndjson","--engine","$PWD\ahk\AutoHotkey64.exe","--engine-args",$engArgs -PassThru
           if (-not $p.WaitForExit(40000)) { $p.Kill(); Write-Host "TRAY SELFTEST TIMEOUT"; exit 1 }
           Copy-Item $env:TEMP\pp-tray\events.log tray-events.log -ErrorAction SilentlyContinue
           Copy-Item $env:TEMP\pp-tray\shell-events.ndjson tray-shell-events.ndjson -ErrorAction SilentlyContinue
