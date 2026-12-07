@@ -17,6 +17,7 @@ class Engine {
         this.busy := false
         this.lastError := ""
         this.lastPos := Map()
+        this.settingsPath := ""
         this.repos := ObjBindMethod(this, "Reposition")
     }
 
@@ -222,8 +223,60 @@ class Engine {
         this.Log(Map("event", this.paused ? "paused" : "resumed"))
     }
 
+    ; Re-reads settings.json and applies the keys that can change while running.
+    ; Theme and the popup row count of the native popup are fixed at start (headless UIs own their theme).
+    ReloadSettings() {
+        if this.settingsPath = ""
+            return
+        Settings.loadError := ""
+        new := Settings.Load(this.settingsPath)
+        if Settings.loadError != "" {
+            this.Log(Map("event", "error", "message", "settings.json ignored, kept current settings: " Settings.loadError))
+            return
+        }
+        for k in ["theme", "minChars", "maxResults", "triggerMode", "triggerPrefix", "excludeApps", "skipPasswordFields", "clipboardRestoreMs"]
+            this.cfg[k] := new[k]
+        if new["pauseHotkey"] != this.cfg["pauseHotkey"] {
+            old := this.cfg["pauseHotkey"]
+            try Hotkey(new["pauseHotkey"], (*) => this.SetPaused(!this.paused), "On")
+            catch {
+                this.Log(Map("event", "error", "message", "bad pauseHotkey '" new["pauseHotkey"] "', kept '" old "'"))
+                new["pauseHotkey"] := old
+            }
+            if new["pauseHotkey"] != old {
+                try Hotkey(old, "Off")
+                this.cfg["pauseHotkey"] := new["pauseHotkey"]
+            }
+        }
+        this.Reset()
+        this.Log(Map("event", "settings-reloaded", "theme", this.cfg["theme"] = "auto" ? "system" : this.cfg["theme"]))
+    }
+
     Reload() {
+        this.ReloadSettings()
         this.Log(Map("event", "reloaded", "notes", this.store.count))
+    }
+
+    FileOp(op, c) {
+        path := c.Has("path") ? String(c["path"]) : ""
+        try {
+            if path = ""
+                throw Error("path is required")
+            if op = "export" {
+                r := Map("count", this.store.Export(path))
+            } else {
+                r := this.store.Import(path)
+            }
+        } catch as e {
+            this.Log(Map("event", "file-ack", "op", op, "ok", 0, "path", path, "error", e.Message))
+            return
+        }
+        ev := Map("event", "file-ack", "op", op, "ok", 1, "path", path)
+        for k, v in r
+            ev[k] := v
+        this.Log(ev)
+        if op = "import"
+            this.Log(Map("event", "notes", "items", this.NoteItems()))
     }
 
     NoteItems() {
@@ -264,7 +317,9 @@ class Engine {
             case "close": this.Dismiss()
             case "pause": this.SetPaused(true)
             case "resume": this.SetPaused(false)
-            case "reload": this.Reload()
+            case "reload", "reload-settings": this.Reload()
+            case "export-notes": this.FileOp("export", c)
+            case "import-notes": this.FileOp("import", c)
             case "list-notes": this.Log(Map("event", "notes", "items", this.NoteItems()))
             case "add-note": this.NoteOp("add", c)
             case "update-note": this.NoteOp("update", c)

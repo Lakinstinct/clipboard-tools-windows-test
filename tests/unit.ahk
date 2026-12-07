@@ -170,6 +170,27 @@ Check("update-note acked ok", InStr(ev, '"event":"note-ack","id":"t1","ok":1,"op
 Check("unknown update-note acked with error", RegExMatch(ev, '"error":"unknown note id[^}]*"id":"nope","ok":0,"op":"update"'))
 Check("list-notes emits notes event with the note", InStr(ev, '"event":"notes"') && InStr(ev, '"stripes and more"'))
 Check("delete-note ok then error on repeat", InStr(ev, '"id":"t1","ok":1,"op":"delete"') && InStr(ev, '"id":"t1","ok":0,"op":"delete"'))
+en.Command('{"cmd":"add-note","id":"x1","title":"Ex","body":"exported body","tags":["t"]}')
+exp := dirE "\\export.json"
+en.Command('{"cmd":"export-notes","path":' Json.Stringify(exp, "", "") '}')
+Check("export writes a notes file", FileExist(exp) && Json.Parse(FileRead(exp, "UTF-8"))["notes"].Length >= 1)
+en.Command('{"cmd":"delete-note","id":"x1"}')
+en.Command('{"cmd":"import-notes","path":' Json.Stringify(exp, "", "") '}')
+Check("import restores the note", se.Find("x1") != "")
+en.Command('{"cmd":"import-notes","path":' Json.Stringify(exp, "", "") '}')
+ev := FileRead(dirE "\\events.log", "UTF-8")
+Check("import skips existing ids", InStr(ev, '"added":0') && InStr(ev, '"skipped":1'))
+en.Command('{"cmd":"import-notes","path":' Json.Stringify(dirE "\\missing.json", "", "") '}')
+ev := FileRead(dirE "\\events.log", "UTF-8")
+Check("import of a missing file acked with error", InStr(ev, '"event":"file-ack"') && InStr(ev, '"ok":0,"op":"import"'))
+en.settingsPath := dirE "\\settings.json"
+FileAppend('{"minChars":4,"excludeApps":["foo.exe"],"triggerMode":"prefix"}', en.settingsPath, "UTF-8")
+en.Command('{"cmd":"reload-settings"}')
+Check("reload-settings applies runtime keys", ecfg["minChars"] = 4 && ecfg["triggerMode"] = "prefix" && ecfg["excludeApps"][1] = "foo.exe")
+FileDelete(en.settingsPath)
+FileAppend('{oops', en.settingsPath, "UTF-8")
+en.Command('{"cmd":"reload-settings"}')
+Check("broken settings on reload keeps current values", ecfg["minChars"] = 4)
 se.Close()
 
 dirU := A_Temp "\pp-unit-cut-" A_TickCount

@@ -77,6 +77,7 @@ if searchQ != "" {
 
 presenter := headless ? HeadlessPresenter((ev) => Engine.Stdout(Json.Stringify(ev, "", ""))) : NativePresenter(cfg)
 eng := Engine(nstore, cfg, presenter)
+eng.settingsPath := dataDir "\settings.json"
 
 ; hidden window that receives UI commands (title "PromptPocketEngine")
 cmdWin := Gui(, "PromptPocketEngine")

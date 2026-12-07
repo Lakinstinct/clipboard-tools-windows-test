@@ -250,6 +250,44 @@ class Store {
             Store.MoveAside(this.dir "\usage.json")
     }
 
+    ; ---- manager import / export (files chosen by the user; nothing is renamed or deleted) ----
+    Export(path) {
+        out := []
+        for n in this.All()
+            out.Push(Map("id", n["id"], "title", n["title"], "text", n["text"], "tags", n["tags"], "apps", n["apps"]))
+        FileOpen(path, "w", "UTF-8").Write(Json.Stringify(Map("notes", out)) "`n")
+        return out.Length
+    }
+
+    ; Adds notes from a {"notes":[...]} file. Existing ids are skipped, never overwritten.
+    ; All-or-nothing: an invalid note aborts the import. Returns Map("added", n, "skipped", n).
+    Import(path) {
+        doc := Json.Parse(FileRead(path, "UTF-8"))
+        if !(doc is Map) || !doc.Has("notes") || !(doc["notes"] is Array)
+            throw Error('file needs {"notes":[...]}')
+        for i, raw in doc["notes"]
+            if !(raw is Map) || Trim(Store.Body(raw)) = ""
+                throw Error("note #" i " has no text")
+        added := 0, skipped := 0
+        this.db.Begin()
+        try {
+            for raw in doc["notes"] {
+                if raw.Has("id") && Trim(String(raw["id"])) != "" && this.Find(String(raw["id"])) != "" {
+                    skipped++
+                    continue
+                }
+                this.Add(raw)
+                added++
+            }
+            this.db.Commit()
+        } catch as e {
+            this.db.Rollback()
+            this.RefreshCount()
+            throw e
+        }
+        return Map("added", added, "skipped", skipped)
+    }
+
     static MoveAside(path) {
         dest := path ".migrated"
         if FileExist(dest)
