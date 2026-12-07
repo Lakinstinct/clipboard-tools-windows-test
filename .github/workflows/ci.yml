@@ -45,7 +45,7 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill() }
           Start-Sleep 1
           Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force e2e-data | Out-Null; Copy-Item "$env:RUNNER_TEMP\pp-e2e\*" e2e-data -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force e2e-data | Out-Null; Copy-Item "$env:TEMP\pp-e2e\*" e2e-data -ErrorAction SilentlyContinue
           if (Test-Path tests\e2e-results.txt) { Get-Content tests\e2e-results.txt }
           exit $p.ExitCode
       - uses: actions/upload-artifact@v4
