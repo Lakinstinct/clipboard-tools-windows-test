@@ -122,6 +122,39 @@ Sleep(800)
 Check("no popup for no match", !InStr(SubStr(LogText(), before), '"event":"show"'))
 
 try ProcessClose(enginePid)
+; --- headless stdout: every keystroke's event must be on stdout immediately (no one-keystroke lag)
+try ProcessClose(enginePid)
+Sleep(500)
+hdata := A_Temp "\pp-e2e-headless"
+try DirDelete(hdata, 1)
+DirCreate(hdata)
+FileCopy(root "\sample\e2e-notes.json", hdata "\notes.json")
+hout := hdata "\stdout.log"
+Run(Format('{1} /c ""{2}" "{3}\PromptPocket.ahk" --data "{4}" --headless --nogui > "{5}""', A_ComSpec, ahk, root, hdata, hout), , "Hide", &hpid)
+t0 := A_TickCount
+while A_TickCount - t0 < 8000 && !(FileExist(hout) && InStr(HeadlessOut(hout), '"event":"ready"'))
+    Sleep(50)
+HeadlessOut(f) {
+    try return FileRead(f, "UTF-8")
+    return ""
+}
+WinActivate("ahk_exe notepad.exe")
+Sleep(500)
+Clear()
+Send("alp")
+t0 := A_TickCount
+ok := false
+while A_TickCount - t0 < 1500 {
+    o := HeadlessOut(hout)
+    if InStr(o, '"event":"results"') && InStr(o, '"query":"alp"') {
+        ok := true
+        break
+    }
+    Sleep(30)
+}
+Check("headless stdout has results for the LAST keystroke ('alp') within 1.5 s", ok, ok ? "after " (A_TickCount - t0) " ms" : SubStr(HeadlessOut(hout), -300))
+Check("headless: one results event per keystroke", StrSplit(HeadlessOut(hout), '"event":"results"').Length - 1 >= 3)
+try RunWait("taskkill /F /T /PID " hpid, , "Hide")
 FileAppend("failed=" failed "`n" report, A_ScriptDir "\e2e-results.txt", "UTF-8")
 try ProcessClose("notepad.exe")
 try ProcessClose(enginePid)

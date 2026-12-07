@@ -34,12 +34,14 @@ class Engine {
             Engine.Stdout(Json.Stringify(ev, "", ""))
     }
 
+    ; Unbuffered write straight to the stdout handle: every event reaches the UI at once.
     static Stdout(line) {
-        static out := ""
-        if !out
-            out := FileOpen("*", "w", "UTF-8-RAW")
-        out.Write(line "`n")
-        out.Read(0)
+        static h := DllCall("GetStdHandle", "Int", -11, "Ptr")
+        data := line "`n"
+        n := StrPut(data, "UTF-8") - 1
+        buf := Buffer(n)
+        StrPut(data, buf, "UTF-8")
+        DllCall("WriteFile", "Ptr", h, "Ptr", buf, "UInt", n, "UInt*", &written := 0, "Ptr", 0)
     }
 
     ; ---- input events -------------------------------------------------
