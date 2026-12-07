@@ -217,6 +217,7 @@ internal sealed class PopupForm : Form
         TransparencyKey = Color.Magenta;
         Location = new Point(-32000, -32000);
         Size = new Size(8, 8);
+        Show();   // visible but parked offscreen; the form was never shown after the park change
         _ = InitAsync();
     }
 

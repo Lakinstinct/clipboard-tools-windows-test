@@ -66,6 +66,7 @@ while A_TickCount - t0 < 8000 && !(FileExist(shellLog) && InStr(FileRead(shellLo
     Sleep(100)
 sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
 Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
+Check("popup window visible when placed", InStr(sl, '"visible":true') > 0)
 Check("popup UI reported size", InStr(sl, '"event":"size"') > 0)
 Sleep(3500)                       ; leave the popup up for the screen capture
 Send("{Tab}")                     ; engine pastes the top match (Deploy command)
