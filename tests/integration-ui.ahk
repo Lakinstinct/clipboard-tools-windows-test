@@ -62,12 +62,12 @@ Sleep(600)
 Send("depl")
 Check("engine shows results", WaitLog('"event":"show"', 8000))
 t0 := A_TickCount
-while A_TickCount - t0 < 6000 && !(FileExist(shellLog) && InStr(FileRead(shellLog, "UTF-8"), '"event":"placed"'))
+while A_TickCount - t0 < 8000 && !(FileExist(shellLog) && InStr(FileRead(shellLog, "UTF-8"), '"event":"placed"') && InStr(FileRead(shellLog, "UTF-8"), '"event":"size"'))
     Sleep(100)
 sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
 Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
 Check("popup UI reported size", InStr(sl, '"event":"size"') > 0)
-Sleep(2200)                       ; leave the popup up for the screen capture
+Sleep(3500)                       ; leave the popup up for the screen capture
 Send("{Tab}")                     ; engine pastes the top match (Deploy command)
 Sleep(900)
 txt := NotepadText()
@@ -77,7 +77,7 @@ Send("^a{Delete}")
 Sleep(400)
 Send("alp")                       ; second popup for the capture, then dismiss
 Check("second results", WaitLog('Alpha', 6000))
-Sleep(2200)
+Sleep(3500)
 Send("{Esc}")
 Check("esc hides popup", WaitLog('"event":"hide"', 4000))
 
