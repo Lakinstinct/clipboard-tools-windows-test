@@ -63,4 +63,5 @@ jobs:
             int_*.png
             tests/integration-results.txt
             engine-events.log
+            shell-events.ndjson
             out/PromptPocket.exe

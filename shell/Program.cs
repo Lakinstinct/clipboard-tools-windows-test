@@ -282,6 +282,11 @@ internal sealed class PopupForm : Form
                     if (ev.TryGetProperty("x", out var x) && ev.TryGetProperty("y", out var y))
                         Location = PlaceNearCaret(new Point(x.GetInt32(), y.GetInt32()));
                     _parked = false;
+                    _ctx.Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> {
+                        ["event"] = "placed", ["x"] = Location.X, ["y"] = Location.Y,
+                        ["w"] = Size.Width, ["h"] = Size.Height,
+                        ["caret_x"] = ev.TryGetProperty("x", out var cx) ? cx.GetInt32() : -1,
+                        ["caret_y"] = ev.TryGetProperty("y", out var cy) ? cy.GetInt32() : -1 }));
                     Forward(ev);
                     break;
                 case "hide":

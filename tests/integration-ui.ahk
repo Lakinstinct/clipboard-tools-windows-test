@@ -48,7 +48,8 @@ NotepadText() {
     return ""
 }
 
-cmdline := '"' shell '" --engine "' ahk '" --engine-args "' root '\PromptPocket.ahk --headless --data ' data '"'
+shellLog := data "\shell-events.ndjson"
+cmdline := '"' shell '" --log "' shellLog '" --engine "' ahk '" --engine-args "' root '\PromptPocket.ahk --headless --data ' data '"'
 Run(cmdline, , , &shellPid)
 Check("engine ready through shell", WaitLog('"event":"ready"', 15000))
 
@@ -59,7 +60,13 @@ WinMove(60, 60, 720, 420, "ahk_exe notepad.exe")
 Sleep(600)
 
 Send("depl")
-Check("results with caret x,y", WaitLog('"event":"results"', 8000) && WaitLog('"x":', 2000))
+Check("engine shows results", WaitLog('"event":"show"', 8000))
+t0 := A_TickCount
+while A_TickCount - t0 < 6000 && !(FileExist(shellLog) && InStr(FileRead(shellLog, "UTF-8"), '"event":"placed"'))
+    Sleep(100)
+sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
+Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
+Check("popup UI reported size", InStr(sl, '"event":"size"') > 0)
 Sleep(2200)                       ; leave the popup up for the screen capture
 Send("{Tab}")                     ; engine pastes the top match (Deploy command)
 Sleep(900)
@@ -74,6 +81,7 @@ Sleep(2200)
 Send("{Esc}")
 Check("esc hides popup", WaitLog('"event":"hide"', 4000))
 
+try FileCopy(shellLog, root "\shell-events.ndjson", 1)
 FileAppend(report, root "\tests\integration-results.txt", "UTF-8")
 try ProcessClose("notepad.exe")
 try ProcessClose(shellPid)
