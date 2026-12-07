@@ -29,6 +29,7 @@ internal static class Program
 internal sealed class Options
 {
     public bool Demo;
+    public bool SelfTestTray;
     public string? EnginePath;
     public string EngineArgs = "--headless";
     public string UiDir;
@@ -49,6 +50,7 @@ internal sealed class Options
                 case "--pos": o.X = int.Parse(args[++i]); o.Y = int.Parse(args[++i]); break;
                 case "--width": o.Width = int.Parse(args[++i]); break;
                 case "--log": o.LogPath = args[++i]; break;
+                case "--selftest-tray": o.SelfTestTray = true; break;
             }
         }
         return o;
@@ -64,6 +66,10 @@ internal sealed class PopupContext : ApplicationContext
     private readonly PopupForm _form;
     private Process? _engine;
     private readonly object _writeLock = new();
+    private NotifyIcon? _tray;
+    private ToolStripMenuItem? _pauseItem;
+    internal volatile bool EngineReady;
+    private bool _paused;
 
     public PopupContext(Options opt)
     {
@@ -73,7 +79,9 @@ internal sealed class PopupContext : ApplicationContext
         // Park offscreen at 1x1 instead of hiding: WebView2 throttles rendering
         // (rAF, size events) in a hidden window, which broke CI. Offscreen keeps
         // the page fully alive while nothing shows over the user's work.
+        InitTray();
         if (opt.Demo) StartDemo(); else StartEngine();
+        if (opt.SelfTestTray) _ = Task.Run(SelfTestTray);
     }
 
     internal void Log(JsonElement ev)
@@ -84,6 +92,76 @@ internal sealed class PopupContext : ApplicationContext
             try { Console.Out.WriteLine(line); Console.Out.Flush(); } catch { }
             File.AppendAllText(_opt.LogPath, line + "\n");
         }
+    }
+
+    // Tray icon with the right-click menu (Cadence's menu-bar mark equivalent).
+    // Pause/Resume and Quit map to the engine's existing commands.
+    private void InitTray()
+    {
+        var menu = new ContextMenuStrip();
+        _pauseItem = new ToolStripMenuItem("Pause typing watch", null, (_, _) => TogglePause());
+        var quitItem = new ToolStripMenuItem("Quit PromptPocket", null, (_, _) => Quit());
+        menu.Items.Add(_pauseItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(quitItem);
+        _tray = new NotifyIcon { Icon = MakeIcon(), Text = "PromptPocket", ContextMenuStrip = menu, Visible = true };
+    }
+
+    private static Icon MakeIcon()
+    {
+        // Placeholder: orange rounded square with a P. Real .ico comes with the manager milestone.
+        var bmp = new Bitmap(32, 32);
+        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.Transparent);
+            using var brush = new SolidBrush(Color.FromArgb(196, 66, 27));
+            g.FillRectangle(brush, 2, 2, 28, 28);
+            using var font = new Font("Segoe UI", 17, FontStyle.Bold);
+            g.DrawString("P", font, Brushes.White, 6, 3);
+        }
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+
+    private void TogglePause()
+    {
+        _paused = !_paused;
+        using var doc = JsonDocument.Parse(_paused ? "{\"event\":\"pause\"}" : "{\"event\":\"resume\"}");
+        SendToEngine(doc.RootElement.Clone());
+        _pauseItem!.Text = _paused ? "Resume typing watch" : "Pause typing watch";
+        Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> {
+            ["event"] = "tray", ["action"] = _paused ? "pause" : "resume" }));
+    }
+
+    private void Quit()
+    {
+        Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["event"] = "tray", ["action"] = "quit" }));
+        try
+        {
+            using var doc = JsonDocument.Parse("{\"event\":\"quit\"}");
+            SendToEngine(doc.RootElement.Clone());
+        }
+        catch { }
+        Application.Exit();
+    }
+
+    // CI hook: drive the real menu handlers and log what happened, so the tray
+    // menu is proven against the real engine without UI automation.
+    private async Task SelfTestTray()
+    {
+        var t = Environment.TickCount64;
+        while (!EngineReady && Environment.TickCount64 - t < 15000) await Task.Delay(100);
+        Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> {
+            ["event"] = "tray_selftest", ["engine_ready"] = EngineReady }));
+        if (!EngineReady) { Application.Exit(); return; }
+        _form.BeginInvoke((MethodInvoker)(() => _pauseItem!.PerformClick()));
+        await Task.Delay(800);
+        _form.BeginInvoke((MethodInvoker)(() => _pauseItem!.PerformClick()));
+        await Task.Delay(800);
+        _form.BeginInvoke((MethodInvoker)(() =>
+        {
+            Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["event"] = "tray_selftest", ["done"] = true }));
+            Quit();
+        }));
     }
 
     private void StartEngine()
@@ -126,6 +204,9 @@ internal sealed class PopupContext : ApplicationContext
             "pick" => "{\"cmd\":\"pick\",\"id\":\"" + ev.GetProperty("id").GetString() + "\"}",
             "nav" => "{\"cmd\":\"nav\",\"index\":" + ev.GetProperty("index").GetInt32() + "}",
             "close" => "{\"cmd\":\"close\"}",
+            "pause" => "{\"cmd\":\"pause\"}",
+            "resume" => "{\"cmd\":\"resume\"}",
+            "quit" => "{\"cmd\":\"quit\"}",
             _ => ev.GetRawText()
         };
         // WM_COPYDATA to the engine's hidden window; fallback: command file.
@@ -152,6 +233,7 @@ internal sealed class PopupContext : ApplicationContext
     protected override void OnMainFormClosed(object? sender, EventArgs e)
     {
         try { if (_engine is { HasExited: false }) _engine.Kill(); } catch { }
+        try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); } } catch { }
         base.OnMainFormClosed(sender, e);
     }
 
@@ -329,6 +411,7 @@ internal sealed class PopupForm : Form
                     Location = new Point(-32000, -32000);
                     Forward(ev);
                     break;
+                case "ready": _ctx.EngineReady = true; break;
                 case "theme": Forward(ev); break;
                 case "quit": Application.Exit(); break;
             }

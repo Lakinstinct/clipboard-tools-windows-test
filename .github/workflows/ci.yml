@@ -55,6 +55,23 @@ jobs:
           if (Test-Path $log) { Copy-Item $log engine-events.log }
           exit $p.ExitCode
 
+      - name: "Tray menu selftest - pause/resume/quit reach the engine"
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:TEMP\pp-tray | Out-Null
+          Copy-Item sample\e2e-notes.json $env:TEMP\pp-tray\notes.json
+          $log = ($env:TEMP -replace '\\','\\\\') + '\\pp-tray\\events.log'
+          '{"logFile":"' + $log + '"}' | Out-File $env:TEMP\pp-tray\settings.json -Encoding utf8
+          $p = Start-Process -FilePath "$PWD\out\PromptPocket.exe" -ArgumentList "--selftest-tray","--log","$env:TEMP\pp-tray\shell-events.ndjson","--engine","$PWD\ahk\AutoHotkey64.exe","--engine-args","$PWD\PromptPocket.ahk --headless --data $env:TEMP\pp-tray" -PassThru
+          if (-not $p.WaitForExit(40000)) { $p.Kill(); Write-Host "TRAY SELFTEST TIMEOUT"; exit 1 }
+          Copy-Item $env:TEMP\pp-tray\events.log tray-events.log -ErrorAction SilentlyContinue
+          Copy-Item $env:TEMP\pp-tray\shell-events.ndjson tray-shell-events.ndjson -ErrorAction SilentlyContinue
+          $ev = Get-Content $env:TEMP\pp-tray\events.log -Raw
+          $sh = Get-Content $env:TEMP\pp-tray\shell-events.ndjson -Raw
+          $ok = ($ev -match '"event":"paused"') -and ($ev -match '"event":"resumed"') -and ($sh -match 'tray_selftest') -and ($sh -match '"action":"quit"')
+          if (-not $ok) { Write-Host "TRAY SELFTEST MISSING EVENTS"; exit 1 }
+          Write-Host "tray selftest ok"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -64,4 +81,6 @@ jobs:
             tests/integration-results.txt
             engine-events.log
             shell-events.ndjson
+            tray-events.log
+            tray-shell-events.ndjson
             out/PromptPocket.exe

@@ -63,6 +63,18 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 
 ## Status (milestone log, newest first)
 
+### M8 - Tray icon + right-click menu (Dec 7, 2026) - pushed
+- The shell now has a tray icon (placeholder drawn icon, a real .ico comes with
+  the manager milestone). Right-click menu: Pause/Resume typing watch, Quit.
+  These map to the engine's existing pause/resume/quit commands. This is the
+  Cadence "menu-bar mark, right-click, Open" equivalent; "Open" arrives with
+  the manager window (next milestone).
+- CI proves the menu against the real engine without UI automation:
+  --selftest-tray drives the real menu handlers; the job asserts the engine
+  log shows paused/resumed and the shell log shows the quit action.
+- Proven: pending this milestone's first CI run.
+- Not proven: icon and menu appearance on a real PC with a real taskbar.
+
 ### M7 - Demo video (Dec 7, 2026) - pushed
 - tests/demo-video.ahk: paced demo (real Notepad + real engine + real shell),
   slow keystrokes so each step is readable; .github/workflows/demo-video.yml
