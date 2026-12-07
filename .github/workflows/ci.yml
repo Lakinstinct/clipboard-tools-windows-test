@@ -18,14 +18,6 @@ jobs:
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\unit.ahk" -Wait -PassThru -NoNewWindow
           if (Test-Path tests\unit-results.txt) { Get-Content tests\unit-results.txt }
           exit $p.ExitCode
-      - name: Load bisect
-        shell: pwsh
-        run: |
-          foreach ($n in "trivial","Win","Presenter","Engine") {
-            $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut=UTF-8","tests\bisect\b_$n.ahk" -PassThru -NoNewWindow -RedirectStandardOutput "b_$n.out.txt" -RedirectStandardError "b_$n.err.txt"
-            if (-not $p.WaitForExit(15000)) { Write-Host "$n HUNG"; $p.Kill() } else { Write-Host "$n exit $($p.ExitCode)" }
-            Get-Content "b_$n.out.txt","b_$n.err.txt"
-          }
       - name: Engine CLI smoke (parse check, search)
         shell: pwsh
         run: |
@@ -53,6 +45,7 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill() }
           Start-Sleep 1
           Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force e2e-data | Out-Null; Copy-Item "$env:RUNNER_TEMP\pp-e2e\*" e2e-data -ErrorAction SilentlyContinue
           if (Test-Path tests\e2e-results.txt) { Get-Content tests\e2e-results.txt }
           exit $p.ExitCode
       - uses: actions/upload-artifact@v4
@@ -63,7 +56,5 @@ jobs:
             e2e.mp4
             ffmpeg.log
             smoke.*.txt
-            ${{ runner.temp }}/ppsmoke/*.log
-            ${{ runner.temp }}/pp-e2e/*.log
+            e2e-data/
             tests/*-results.txt
-            ${{ runner.temp }}/pp-e2e/events.log

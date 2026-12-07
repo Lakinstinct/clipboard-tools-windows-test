@@ -119,12 +119,13 @@ OnKey(h, vk, sc) {
 Hotkey("~LButton", (*) => eng.Reset())   ; Hotkey() keeps the auto-execute section running
 Hotkey("~RButton", (*) => eng.Reset())
 
+HotKeyAct(name, fn) => (*) => (eng.Log(Map("event", "hotkey", "key", name, "visible", eng.visible)), fn())
 HotIf((*) => eng.visible)
-Hotkey("$Tab", (*) => eng.Accept())
-Hotkey("$+Tab", (*) => eng.Accept())
-Hotkey("$Down", (*) => eng.Move(1))
-Hotkey("$Up", (*) => eng.Move(-1))
-Hotkey("$Esc", (*) => eng.Dismiss())
+Hotkey("$Tab", HotKeyAct("Tab", () => eng.Accept()))
+Hotkey("$+Tab", HotKeyAct("Shift+Tab", () => eng.Accept()))
+Hotkey("$Down", HotKeyAct("Down", () => eng.Move(1)))
+Hotkey("$Up", HotKeyAct("Up", () => eng.Move(-1)))
+Hotkey("$Esc", HotKeyAct("Esc", () => eng.Dismiss()))
 HotIf()
 
 try Hotkey(cfg["pauseHotkey"], (*) => eng.SetPaused(!eng.paused))
