@@ -3,6 +3,7 @@ on: [push, pull_request, workflow_dispatch]
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Install AutoHotkey v2.0.19 (pinned)
@@ -26,7 +27,8 @@ jobs:
         run: |
           $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","e2e.mp4" -PassThru -RedirectStandardError ffmpeg.log
           Start-Sleep 2
-          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\e2e.ahk","$PWD\ahk\AutoHotkey64.exe" -Wait -PassThru
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\e2e.ahk","$PWD\ahk\AutoHotkey64.exe" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill() }
           Start-Sleep 1
           Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue
           if (Test-Path tests\e2e-results.txt) { Get-Content tests\e2e-results.txt }
