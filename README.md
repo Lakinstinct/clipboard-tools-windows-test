@@ -11,10 +11,12 @@ Proven on GitHub's Windows runner (real Notepad, injected keys):
 - Engine starts, popup trigger fires while typing in Notepad, clipboard restored after paste, pause/resume hotkey works, no popup when nothing matches.
 - Screen recording is produced (artifact `results`, e2e.mp4).
 
-Failing / not proven:
-- Tab / Down / Esc handling while the popup is visible (typed Tab lands in Notepad instead of pasting). Under investigation. Paste, selection and dismiss are therefore NOT proven.
-- Popup placement relative to caret: not measured yet.
-- Real physical keyboard session, SmartScreen, password-field skip in browsers: not tested.
+Also proven in the last run (e2e 13 of 14, the 14th was a wrong log match in the test, fixed): Tab pastes and replaces the typed text, Down picks the second match, Esc dismisses without pasting.
+Note: the test driver sends keys at SendLevel 1; AutoHotkey-generated input at level 0 cannot trigger another script's hook hotkeys, which is a test-harness fact, not a real-keyboard fact.
+
+Not proven:
+- Popup placement relative to caret (not measured yet; plan B owns placement).
+- Real physical keyboard session, SmartScreen, password-field skip in browsers.
 
 ## Run
 `AutoHotkey64.exe PromptPocket.ahk` (data in `%APPDATA%\PromptPocket`: notes.json, settings.json, usage.json).
