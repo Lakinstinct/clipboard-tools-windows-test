@@ -31,18 +31,26 @@ TypeSlow(text, perChar := 450) {
     }
 }
 
+Mark(step) {
+    global data
+    FileAppend(step " " A_TickCount "`n", data "\demo-progress.txt", "UTF-8")
+}
+
 cmdline := '"' shell '" --log "' data '\shell-events.ndjson" --engine "' ahk '" --engine-args "' root '\PromptPocket.ahk --headless --data ' data '"'
 Run(cmdline, , , &shellPid)
-WaitLog('"event":"ready"', 15000)
+Mark('ready')
 
 Run("notepad.exe")
 WinWait("ahk_exe notepad.exe", , 10)
 WinActivate("ahk_exe notepad.exe")
 WinMove(60, 60, 760, 460, "ahk_exe notepad.exe")
+Mark('notepad')
 Sleep(2500)                       ; orient: blank Notepad
 
+Mark('beat1-type')
 TypeSlow("depl")                  ; popup follows the caret, one match
 Sleep(2500)
+Mark('beat1-tab')
 Send("{Tab}")                     ; paste the top match
 Sleep(1800)
 
@@ -50,6 +58,7 @@ Send("{Enter}{Enter}")
 Sleep(600)
 TypeSlow("alp")                   ; two matches
 Sleep(1500)
+Mark('beat2-down')
 Send("{Down}")                    ; arrow to the second match
 Sleep(1500)
 Send("{Tab}")                     ; paste it
@@ -57,6 +66,7 @@ Sleep(1800)
 
 Send("{Enter}{Enter}")
 Sleep(600)
+Mark('beat3-nomatch')
 TypeSlow("zzz")                   ; no match: nothing pops up
 Sleep(2200)
 Send("^a{Delete}")                ; clear for the last beat
@@ -64,9 +74,11 @@ Sleep(800)
 
 TypeSlow("depl")                  ; popup again
 Sleep(1800)
+Mark('beat4-esc')
 Send("{Esc}")                     ; dismiss without pasting
 Sleep(1500)
 
+Mark('done')
 try ProcessClose("notepad.exe")
 try ProcessClose(shellPid)
 ExitApp(0)

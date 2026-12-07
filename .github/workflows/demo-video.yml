@@ -35,12 +35,14 @@ jobs:
       - name: Record the demo (real Notepad + real engine + real shell)
         shell: pwsh
         run: |
-          $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-t","90","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","raw.mp4" -PassThru -RedirectStandardError ffmpeg.log
+          $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-t","70","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","raw.mp4" -PassThru -RedirectStandardError ffmpeg.log
           Start-Sleep 2
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\demo-video.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
-          if (-not $p.WaitForExit(90000)) { $p.Kill() }
+          if (-not $p.WaitForExit(75000)) { $p.Kill(); Write-Host "DEMO TIMEOUT" }
           Start-Sleep 2
-          if (-not $rec.WaitForExit(30000)) { Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue }
+          if (-not $rec.WaitForExit(45000)) { Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue }
+          $prog = Join-Path $env:TEMP "pp-demo\demo-progress.txt"
+          if (Test-Path $prog) { Copy-Item $prog demo-progress.txt; Get-Content demo-progress.txt }
           ffmpeg -nostdin -y -i raw.mp4 -vf "crop=900:620:0:40,scale=1280:-2" -c:v libx264 -crf 23 -preset fast -pix_fmt yuv420p -movflags +faststart promptpocket-demo.mp4
           Get-Item promptpocket-demo.mp4 | Format-Table Name,Length
 
@@ -50,3 +52,4 @@ jobs:
           path: |
             promptpocket-demo.mp4
             ffmpeg.log
+            demo-progress.txt
