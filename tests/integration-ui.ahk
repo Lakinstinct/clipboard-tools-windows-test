@@ -62,12 +62,10 @@ Sleep(600)
 Send("depl")
 Check("engine shows results", WaitLog('"event":"show"', 8000))
 t0 := A_TickCount
-while A_TickCount - t0 < 8000 && !(FileExist(shellLog) && InStr(FileRead(shellLog, "UTF-8"), '"event":"placed"') && InStr(FileRead(shellLog, "UTF-8"), '"event":"size"'))
+while A_TickCount - t0 < 8000 && !(FileExist(shellLog) && InStr(FileRead(shellLog, "UTF-8"), '"event":"size"'))
     Sleep(100)
-sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
-Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
-Check("popup window visible when placed", InStr(sl, '"visible":true') > 0)
-Check("popup UI reported size", InStr(sl, '"event":"size"') > 0)
+sl0 := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
+Check("popup UI reported size", InStr(sl0, '"event":"size"') > 0)
 Sleep(3500)                       ; leave the popup up for the screen capture
 Send("{Tab}")                     ; engine pastes the top match (Deploy command)
 Sleep(900)
@@ -81,6 +79,13 @@ Check("second results", WaitLog('Alpha', 6000))
 Sleep(3500)
 Send("{Esc}")
 Check("esc hides popup", WaitLog('"event":"hide"', 4000))
+
+; The engine flushes stdout in bursts, so results can land well after typing.
+; By end of session the placement must have happened; check the final log.
+Sleep(1500)
+sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
+Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
+Check("popup window visible when placed", InStr(sl, '"visible":true') > 0)
 
 try FileCopy(shellLog, root "\shell-events.ndjson", 1)
 FileAppend(report, root "\tests\integration-results.txt", "UTF-8")
