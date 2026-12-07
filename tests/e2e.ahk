@@ -65,6 +65,8 @@ Sleep(300)
 ; 1. as-you-type popup, match anywhere, case-insensitive
 Send("DEPL")
 Check("popup shows for 'DEPL' (match anywhere, any case)", WaitLog('"top":"deploy"'))
+Sleep(2500)   ; hold so the screen recording shows Notepad text and popup together
+Check("popup does not cover the caret line", InStr(LogText(), '"popH"') && !InStr(LogText(), '"overlap":1'), RegExMatch(LogText(), '"caretX":(\d+),"caretY":(\d+)', &cm) ? "caret " cm[1] "," cm[2] : "no caret")
 ; 2. Tab pastes and replaces typed text
 Send("{Tab}")
 Check("paste event logged", WaitLog('"event":"paste","id":"deploy"'))

@@ -120,7 +120,16 @@ class Engine {
         if this.ui.HasOwnProp("query")
             this.ui.query := q
         this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
-        this.Log(Map("event", "show", "query", q, "selected", this.sel, "top", this.items[1]["id"], "count", this.items.Length))
+        ev := Map("event", "show", "query", q, "selected", this.sel, "top", this.items[1]["id"], "count", this.items.Length,
+            "caretX", pos["x"], "caretY", pos["y"])
+        if this.ui.HasOwnProp("rect") && IsObject(this.ui.rect) {
+            r := this.ui.rect
+            ev["popX"] := r["x"], ev["popY"] := r["y"], ev["popW"] := r["w"], ev["popH"] := r["h"]
+            ; caret line is assumed ~22px tall ending at caretY; overlap = popup rectangle covers any of it
+            top := pos["y"] - 22
+            ev["overlap"] := (r["x"] <= pos["x"] && pos["x"] <= r["x"] + r["w"] && r["y"] < pos["y"] && r["y"] + r["h"] > top) ? 1 : 0
+        }
+        this.Log(ev)
     }
 
     Hide() {
