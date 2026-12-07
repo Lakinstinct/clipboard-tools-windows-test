@@ -72,8 +72,13 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 - CI proves the menu against the real engine without UI automation:
   --selftest-tray drives the real menu handlers; the job asserts the engine
   log shows paused/resumed and the shell log shows the quit action.
-- Proven: pending this milestone's first CI run.
-- Not proven: icon and menu appearance on a real PC with a real taskbar.
+- Proven (CI run 47754770718, green): the selftest drove the real menu
+  handlers; the engine log shows paused then resumed, and the shell log shows
+  pause/resume/quit actions. The earlier run 47754461822 failed because
+  PowerShell Start-Process does not quote array elements, so the engine lost
+  --headless --data; fixed by quoting the value.
+- Not proven: icon and menu appearance on a real PC with a real taskbar, and
+  the "Open PromptPocket" item (comes with the manager window).
 
 ### M7 - Demo video (Dec 7, 2026) - pushed
 - tests/demo-video.ahk: paced demo (real Notepad + real engine + real shell),
