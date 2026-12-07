@@ -1,0 +1,50 @@
+name: demo-video
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install AutoHotkey v2.0.19 (pinned)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.19/AutoHotkey_2.0.19.zip -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk
+
+      - name: Publish shell
+        run: |
+          dotnet publish shell/PromptPocket.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+          Copy-Item -Recurse ui out/ui
+
+      - name: Install ffmpeg
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress | Select-Object -Last 1 }
+
+      - name: Record the demo (real Notepad + real engine + real shell)
+        shell: pwsh
+        run: |
+          $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-t","90","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","raw.mp4" -PassThru -RedirectStandardError ffmpeg.log
+          Start-Sleep 2
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\demo-video.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill() }
+          Start-Sleep 2
+          if (-not $rec.WaitForExit(30000)) { Stop-Process -Id $rec.Id -ErrorAction SilentlyContinue }
+          ffmpeg -nostdin -y -i raw.mp4 -vf "crop=900:620:0:40,scale=1280:-2" -c:v libx264 -crf 23 -preset fast -pix_fmt yuv420p -movflags +faststart promptpocket-demo.mp4
+          Get-Item promptpocket-demo.mp4 | Format-Table Name,Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: |
+            promptpocket-demo.mp4
+            ffmpeg.log
