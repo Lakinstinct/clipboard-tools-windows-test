@@ -49,5 +49,7 @@ jobs:
             e2e.mp4
             ffmpeg.log
             smoke.*.txt
+            ${{ runner.temp }}/ppsmoke/*.log
+            ${{ runner.temp }}/pp-e2e/*.log
             tests/*-results.txt
             ${{ runner.temp }}/pp-e2e/events.log

@@ -40,7 +40,7 @@ Clear() {
     Sleep(200)
 }
 
-Run(Format('"{1}" "{2}\PromptPocket.ahk" --data "{3}"', ahk, root, data), , , &enginePid)
+Run(Format('"{1}" "{2}\PromptPocket.ahk" --data "{3}" --nogui', ahk, root, data), , , &enginePid)
 Check("engine starts", WaitLog('"event":"ready"', 8000))
 Run("notepad.exe")
 WinWait("ahk_exe notepad.exe", , 10)

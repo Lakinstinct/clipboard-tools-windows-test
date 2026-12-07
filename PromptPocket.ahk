@@ -18,12 +18,14 @@ DllCall("SetProcessDpiAwarenessContext", "Ptr", -4)
 SetKeyDelay(-1)
 SendMode("Input")
 
-dataDir := A_AppData "\PromptPocket", headless := false, searchQ := "", appExe := ""
+dataDir := A_AppData "\PromptPocket", headless := false, searchQ := "", appExe := "", nogui := false
 i := 1
 while i <= A_Args.Length {
     a := A_Args[i]
     if a = "--data" && i < A_Args.Length
         dataDir := A_Args[++i]
+    else if a = "--nogui"
+        nogui := true
     else if a = "--headless"
         headless := true
     else if a = "--search" && i < A_Args.Length
@@ -32,6 +34,15 @@ while i <= A_Args.Length {
         appExe := A_Args[++i]
     i++
 }
+
+ReportFatal(msg) {
+    global dataDir, nogui, headless, searchQ
+    try FileAppend(msg "`\n", dataDir "\engine-error.log", "UTF-8")
+    try FileAppend(msg "`\n", "**", "UTF-8")
+    if !(nogui || headless || searchQ != "")
+        MsgBox(msg, "PromptPocket", 0x10)
+}
+OnError((e, mode) => (ReportFatal("Unhandled error: " e.Message " (" e.What " line " e.Line ")"), nogui || headless ? 1 : 0))
 
 try {
     DirCreate(dataDir)
