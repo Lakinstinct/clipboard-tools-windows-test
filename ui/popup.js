@@ -88,8 +88,18 @@
   function reportSize() {
     // Synchronous layout read: rAF is throttled when the window is parked
     // offscreen, which silently dropped size events. offset* forces layout.
+    // w/h plus the card rect + radius in physical px let the shell clip the
+    // window to the card (SetWindowRgn) - the color-key transparency did not
+    // punch out on the Windows runner, leaving a black rectangle.
     var stage = document.querySelector('.pp-stage');
-    emit({ event: 'size', w: Math.ceil(stage.offsetWidth), h: Math.ceil(stage.offsetHeight) });
+    var card = document.getElementById('card');
+    var sr = stage.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    emit({ event: 'size',
+      w: Math.ceil(stage.offsetWidth * dpr), h: Math.ceil(stage.offsetHeight * dpr),
+      cx: Math.round((cr.left - sr.left) * dpr), cy: Math.round((cr.top - sr.top) * dpr),
+      cw: Math.round(cr.width * dpr), ch: Math.round(cr.height * dpr),
+      r: Math.round(parseFloat(getComputedStyle(card).borderTopLeftRadius) * dpr) });
   }
 
   /* ---------- engine commands ---------- */

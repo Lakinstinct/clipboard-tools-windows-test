@@ -202,7 +202,10 @@ internal sealed class PopupForm : Form
     private CoreWebView2Controller? _ctl;
     private bool _coreReady;
     private bool _parked;
-    private string? _lastResults;   // latest results payload, replayed when the UI reports ready
+    private string? _lastResults;
+    private Rectangle _cardRect;      // card bounds inside the window, physical px
+    private int _cardRadius;
+    private bool _hasRegion;   // latest results payload, replayed when the UI reports ready
     private readonly System.Collections.Generic.List<string> _pending = new();
     private Size _contentSize = new(600, 220);
 
@@ -256,7 +259,17 @@ internal sealed class PopupForm : Form
             if (kind == "size" && ev.TryGetProperty("w", out var w) && ev.TryGetProperty("h", out var h))
             {
                 _contentSize = new Size(w.GetInt32(), h.GetInt32());
+                if (ev.TryGetProperty("cw", out var cw) && ev.TryGetProperty("ch", out var ch))
+                {
+                    _cardRect = new Rectangle(
+                        ev.TryGetProperty("cx", out var cx) ? cx.GetInt32() : 0,
+                        ev.TryGetProperty("cy", out var cy) ? cy.GetInt32() : 0,
+                        cw.GetInt32(), ch.GetInt32());
+                    _cardRadius = ev.TryGetProperty("r", out var r) ? r.GetInt32() : 24;
+                    _hasRegion = true;
+                }
                 Size = _contentSize;
+                ApplyRegion();
             }
             else
             {
@@ -326,10 +339,23 @@ internal sealed class PopupForm : Form
         return new Point(px, py);
     }
 
+    // Clip the window to the card with a rounded region. The TransparencyKey
+    // color key did not punch out on the runner (black rectangle), while a
+    // window region works on any compositor.
+    private void ApplyRegion()
+    {
+        if (!_hasRegion) return;
+        var x = _cardRect.X; var y = _cardRect.Y; var w = _cardRect.Width; var h = _cardRect.Height;
+        if (w < 8 || h < 8 || ClientSize.Width < x + w || ClientSize.Height < y + h) return;
+        IntPtr rgn = NativeMethods.CreateRoundRectRgn(x, y, x + w + 1, y + h + 1, 2 * _cardRadius, 2 * _cardRadius);
+        NativeMethods.SetWindowRgn(Handle, rgn, true); // the system owns the region after this call
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         if (_ctl != null) _ctl.Bounds = ClientRectangle;
+        ApplyRegion();
     }
 
     private void Forward(JsonElement ev) =>
@@ -353,4 +379,10 @@ internal static class NativeMethods
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, ref COPYDATASTRUCT lParam);
+
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateRoundRectRgn(int x1, int y1, int x2, int y2, int w, int h);
+
+    [DllImport("user32.dll")]
+    public static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool redraw);
 }
