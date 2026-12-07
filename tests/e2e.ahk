@@ -5,6 +5,8 @@ OnError((e, m) => 1)   ; never block CI on a dialog
 ; Usage: AutoHotkey64.exe e2e.ahk <path-to-AutoHotkey64.exe>
 ; Results in tests\e2e-results.txt. Exit code = failures.
 
+; AHK-generated input (level 0) cannot trigger other hook hotkeys; level 1 behaves like a real keyboard for them.
+SendLevel(1)
 ahk := A_Args.Length ? A_Args[1] : A_AhkPath
 root := A_ScriptDir "\.."
 data := A_Temp "\pp-e2e"
