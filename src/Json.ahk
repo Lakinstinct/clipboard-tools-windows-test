@@ -156,9 +156,9 @@ class JsonParser {
         loop {
             if this.i > this.n
                 this.Fail("unterminated string")
-            q := InStr(this.s, '"', , this.i)
+            q := InStr(this.s, '"', true, this.i)
             if this.bs != -1 && this.bs < this.i      ; cached position of the next backslash (avoids O(n^2) scans)
-                this.bs := InStr(this.s, "\", , this.i) || -1
+                this.bs := InStr(this.s, "\", true, this.i) || -1
             b := this.bs = -1 ? 0 : this.bs
             if !q
                 this.Fail("unterminated string")
