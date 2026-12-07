@@ -20,8 +20,9 @@ class Win {
                     return Map("x", NumGet(pt, 0, "Int"), "y", NumGet(pt, 4, "Int"))
             }
         }
-        if A_CaretX != "" && A_CaretY != ""
-            return Map("x", A_CaretX, "y", A_CaretY)
+        CoordMode("Caret", "Screen")
+        if CaretGetPos(&cx, &cy)
+            return Map("x", cx, "y", cy + 18)
         CoordMode("Mouse", "Screen")
         MouseGetPos(&mx, &my)
         return Map("x", mx, "y", my)
