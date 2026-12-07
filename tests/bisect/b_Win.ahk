@@ -1,4 +1,5 @@
 #Requires AutoHotkey v2.0
+#Warn All, StdOut
 #Include ..\..\src\Json.ahk
 #Include ..\..\src\Settings.ahk
 #Include ..\..\src\Store.ahk
