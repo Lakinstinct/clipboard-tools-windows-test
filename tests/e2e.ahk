@@ -53,6 +53,23 @@ Clear() {
     Sleep(200)
 }
 
+FollowsCaret() {
+    ; after 'DEPL' settles, the last logged caret x must be well right of the line start (typed 4 chars) and popup x must equal it
+    Sleep(300)
+    log := LogText()
+    last := ""
+    pos := 1
+    while RegExMatch(log, '"caretX":(\d+),"caretY":\d+[^\n]*?"popX":(\d+)', &m, pos) {
+        last := m, pos := m.Pos + m.Len
+    }
+    global firstX
+    return IsObject(last) && last[1] = last[2] && last[1] > firstX + 15
+}
+CaretReport() {
+    log := LogText()
+    return RegExMatch(log, '.*"caretX":(\d+)[^\n]*"query":"DEPL"', &m) ? "x at DEPL " m[1] : "?"
+}
+firstX := 64
 Run(Format('"{1}" "{2}\PromptPocket.ahk" --data "{3}" --nogui', ahk, root, data), , , &enginePid)
 Check("engine starts", WaitLog('"event":"ready"', 8000))
 Run("notepad.exe")
@@ -65,6 +82,7 @@ Sleep(300)
 ; 1. as-you-type popup, match anywhere, case-insensitive
 Send("DEPL")
 Check("popup shows for 'DEPL' (match anywhere, any case)", WaitLog('"top":"deploy"'))
+Check("popup x follows the caret column while typing", FollowsCaret(), CaretReport())
 Sleep(2500)   ; hold so the screen recording shows Notepad text and popup together
 Check("popup does not cover the caret line", InStr(LogText(), '"popH"') && !InStr(LogText(), '"overlap":1'), RegExMatch(LogText(), '"caretX":(\d+),"caretY":(\d+)', &cm) ? "caret " cm[1] "," cm[2] : "no caret")
 ; 2. Tab pastes and replaces typed text

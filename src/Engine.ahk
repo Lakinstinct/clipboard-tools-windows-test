@@ -16,6 +16,8 @@ class Engine {
         this.hwnd := 0
         this.busy := false
         this.lastError := ""
+        this.lastPos := Map()
+        this.repos := ObjBindMethod(this, "Reposition")
     }
 
     Query => this.Join(this.chars)
@@ -121,7 +123,9 @@ class Engine {
         this.visible := true
         if this.ui.HasOwnProp("query")
             this.ui.query := q
+        this.lastPos := pos
         this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
+        SetTimer(this.repos, -50)
         ev := Map("event", "show", "query", q, "selected", this.sel, "top", this.items[1]["id"], "count", this.items.Length,
             "caretX", pos["x"], "caretY", pos["y"], "caretSrc", pos["src"])
         if this.ui.HasOwnProp("rect") && IsObject(this.ui.rect) {
@@ -130,6 +134,24 @@ class Engine {
             ; caret line is assumed ~22px tall ending at caretY; overlap = popup rectangle covers any of it
             top := pos["y"] - 22
             ev["overlap"] := (r["x"] <= pos["x"] && pos["x"] <= r["x"] + r["w"] && r["y"] < pos["y"] && r["y"] + r["h"] > top) ? 1 : 0
+        }
+        this.Log(ev)
+    }
+
+    ; The target app moves its caret a few ms AFTER the key arrives, so the first read is stale.
+    ; Re-read shortly afterwards and move the popup (and tell the UI) if the caret moved.
+    Reposition() {
+        if !this.visible || this.items.Length = 0
+            return
+        pos := Win.CaretPos()
+        if this.lastPos.Has("x") && pos["x"] = this.lastPos["x"] && pos["y"] = this.lastPos["y"]
+            return
+        this.lastPos := pos
+        this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
+        ev := Map("event", "caret", "caretX", pos["x"], "caretY", pos["y"], "caretSrc", pos["src"])
+        if this.ui.HasOwnProp("rect") && IsObject(this.ui.rect) {
+            r := this.ui.rect
+            ev["popX"] := r["x"], ev["popY"] := r["y"]
         }
         this.Log(ev)
     }
