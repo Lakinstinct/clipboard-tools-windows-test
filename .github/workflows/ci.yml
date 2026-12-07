@@ -36,7 +36,7 @@ jobs:
       - name: "Integration - real engine + shell popup + Notepad"
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\integration-ui.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\integration-ui.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\Clavo.exe" -PassThru
           Add-Type -AssemblyName System.Windows.Forms
           Add-Type -AssemblyName System.Drawing
           $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -63,7 +63,7 @@ jobs:
           $log = ($env:TEMP -replace '\\','\\\\') + '\\pp-tray\\events.log'
           '{"logFile":"' + $log + '"}' | Out-File $env:TEMP\pp-tray\settings.json -Encoding utf8
           $engArgs = '"' + $PWD + '\PromptPocket.ahk --headless --data ' + $env:TEMP + '\pp-tray"'
-          $p = Start-Process -FilePath "$PWD\out\PromptPocket.exe" -ArgumentList "--selftest-tray","--log","$env:TEMP\pp-tray\shell-events.ndjson","--engine","$PWD\ahk\AutoHotkey64.exe","--engine-args",$engArgs -PassThru
+          $p = Start-Process -FilePath "$PWD\out\Clavo.exe" -ArgumentList "--selftest-tray","--log","$env:TEMP\pp-tray\shell-events.ndjson","--engine","$PWD\ahk\AutoHotkey64.exe","--engine-args",$engArgs -PassThru
           if (-not $p.WaitForExit(40000)) { $p.Kill(); Write-Host "TRAY SELFTEST TIMEOUT"; exit 1 }
           Copy-Item $env:TEMP\pp-tray\events.log tray-events.log -ErrorAction SilentlyContinue
           Copy-Item $env:TEMP\pp-tray\shell-events.ndjson tray-shell-events.ndjson -ErrorAction SilentlyContinue
@@ -84,4 +84,4 @@ jobs:
             shell-events.ndjson
             tray-events.log
             tray-shell-events.ndjson
-            out/PromptPocket.exe
+            out/Clavo.exe

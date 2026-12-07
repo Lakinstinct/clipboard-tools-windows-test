@@ -1,4 +1,6 @@
-# PromptPocket engine interface (v0.1, draft)
+# Clavo engine interface (v0.1, draft)
+
+The app's user-facing name is Clavo. Identifiers in this contract keep their build names for now: the hidden engine window `PromptPocketEngine`, the entry `PromptPocket.ahk`, the data dir `%APPDATA%\PromptPocket`.
 
 The engine owns typing capture, caret position, ranking, clipboard save/restore and the paste.
 A UI only renders. Launch headless: `AutoHotkey64.exe PromptPocket.ahk --headless --data <dir>`.

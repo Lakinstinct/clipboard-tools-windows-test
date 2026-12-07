@@ -1,7 +1,11 @@
-# PromptPocket
+# Clavo
 
 A floating snippet popup for Windows. Type anywhere; a rounded card follows the
 caret with your matching notes, links and prompts; Tab pastes the top match.
+
+Named Clavo (Tel 71689090). Code identifiers keep their build names for now:
+the engine entry `PromptPocket.ahk`, the hidden engine window
+`PromptPocketEngine`, the data dir `%APPDATA%\PromptPocket`, the repo name.
 
 Two parts, built in parallel and merged on branch `plan-ab`:
 
@@ -18,7 +22,7 @@ other. Free tools only.
 
 - `PromptPocket.ahk`, `src/` - engine entry and modules
 - `ui/` - popup web UI (Cadence design language, system light/dark, no network)
-- `shell/` - `PromptPocket.exe`: frameless, non-activating, always-on-top
+- `shell/` - `Clavo.exe`: frameless, non-activating, always-on-top
   transparent WebView2 window that hosts `ui/` and bridges the engine
 - `sample/` - test notes (trigger words "depl", "alpha")
 - `tests/` - engine unit tests, engine end-to-end (Notepad, real keys),
@@ -40,8 +44,8 @@ Requires .NET 8 SDK and the WebView2 runtime (preinstalled on Windows 10/11).
 ## Run
 
 ```
-PromptPocket.exe --engine path\to\AutoHotkey64.exe --engine-args "PromptPocket.ahk --headless --data <dir>"
-PromptPocket.exe --demo      # scripted demo, no engine
+Clavo.exe --engine path\to\AutoHotkey64.exe --engine-args "PromptPocket.ahk --headless --data <dir>"
+Clavo.exe --demo      # scripted demo, no engine
 ```
 
 Engine alone: `AutoHotkey64.exe PromptPocket.ahk` (data in `%APPDATA%\PromptPocket`:
@@ -78,7 +82,7 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
   PowerShell Start-Process does not quote array elements, so the engine lost
   --headless --data; fixed by quoting the value.
 - Not proven: icon and menu appearance on a real PC with a real taskbar, and
-  the "Open PromptPocket" item (comes with the manager window).
+  the "Open Clavo" item (comes with the manager window).
 
 ### M7 - Demo video (Dec 7, 2026) - pushed
 - tests/demo-video.ahk: paced demo (real Notepad + real engine + real shell),

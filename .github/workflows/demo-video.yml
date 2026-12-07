@@ -37,7 +37,7 @@ jobs:
         run: |
           $rec = Start-Process ffmpeg -ArgumentList "-nostdin","-y","-t","70","-f","gdigrab","-framerate","10","-i","desktop","-pix_fmt","yuv420p","-movflags","frag_keyframe+empty_moov","raw.mp4" -PassThru -RedirectStandardError ffmpeg.log
           Start-Sleep 2
-          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\demo-video.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
+          $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\demo-video.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\Clavo.exe" -PassThru
           if (-not $p.WaitForExit(75000)) { $p.Kill(); Write-Host "DEMO TIMEOUT" }
           # Stop the recorder as soon as the demo ends so the video has no dead tail.
           # The frag moov flags keep the truncated file playable.

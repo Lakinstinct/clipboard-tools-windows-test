@@ -1,4 +1,4 @@
-// PromptPocket popup shell.
+// Clavo popup shell.
 // Frameless, non-activating, always-on-top transparent WebView2 window.
 // Engine -> shell : NDJSON lines on the child engine's stdout (results/hide/theme/quit).
 // Shell -> engine : WM_COPYDATA to hidden window "PromptPocketEngine" (UTF-16 JSON line);
@@ -34,7 +34,7 @@ internal sealed class Options
     public string EngineArgs = "--headless";
     public string UiDir;
     public int X = 200, Y = 200, Width = 560;
-    public string LogPath = Path.Combine(Path.GetTempPath(), "PromptPocket", "shell-events.ndjson");
+    public string LogPath = Path.Combine(Path.GetTempPath(), "Clavo", "shell-events.ndjson");
 
     public static Options Parse(string[] args)
     {
@@ -100,11 +100,11 @@ internal sealed class PopupContext : ApplicationContext
     {
         var menu = new ContextMenuStrip();
         _pauseItem = new ToolStripMenuItem("Pause typing watch", null, (_, _) => TogglePause());
-        var quitItem = new ToolStripMenuItem("Quit PromptPocket", null, (_, _) => Quit());
+        var quitItem = new ToolStripMenuItem("Quit Clavo", null, (_, _) => Quit());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(quitItem);
-        _tray = new NotifyIcon { Icon = MakeIcon(), Text = "PromptPocket", ContextMenuStrip = menu, Visible = true };
+        _tray = new NotifyIcon { Icon = MakeIcon(), Text = "Clavo", ContextMenuStrip = menu, Visible = true };
     }
 
     private static Icon MakeIcon()
@@ -224,7 +224,7 @@ internal sealed class PopupContext : ApplicationContext
         }
         else
         {
-            var dir = Path.Combine(Path.GetTempPath(), "PromptPocket");
+            var dir = Path.Combine(Path.GetTempPath(), "Clavo");
             Directory.CreateDirectory(dir);
             File.AppendAllText(Path.Combine(dir, "commands.ndjson"), ev.GetRawText() + "\n");
         }

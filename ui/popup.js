@@ -1,4 +1,4 @@
-/* PromptPocket popup renderer.
+/* Clavo popup renderer.
  * Contract (docs/INTERFACE.md):
  *   engine -> UI : results {query, selected (1-based), x?, y?, items[{id,title,body,tags[],apps[],score}]}
  *                  hide | theme {mode: light|dark|system} | quit

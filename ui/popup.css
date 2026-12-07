@@ -7,7 +7,7 @@
 @font-face{font-family:Nunito;font-weight:900;src:url(vendor/fonts/nunito-latin-900-normal-BVB1fGs6.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Geist Mono";font-weight:500;src:url(vendor/fonts/geist-mono-latin-500-normal-YINYabwD.woff2) format("woff2");font-display:swap}
 
-/* PromptPocket popup — Cadence design language (tokens from cadence-ui demo), DevLang palette, system dark/light */
+/* Clavo popup — Cadence design language (tokens from cadence-ui demo), DevLang palette, system dark/light */
 :root{
   --canvas:#F2F1F7; --card:#FFFFFF; --track:#EEEDF3;
   --ink:#121116; --ink-2:#5B5965; --ink-3:#666470; --line:#0000000F;

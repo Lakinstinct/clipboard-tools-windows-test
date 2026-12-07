@@ -2,7 +2,7 @@
 #SingleInstance Force
 OnError((e, m) => 1)   ; never block CI on a dialog
 ; Integration: real engine (plan A) + WebView2 shell popup (plan B), Notepad, injected keys.
-; Usage: AutoHotkey64.exe tests\integration-ui.ahk <ahk.exe> <PromptPocket.exe>
+; Usage: AutoHotkey64.exe tests\integration-ui.ahk <ahk.exe> <Clavo.exe>
 ; Results in tests\integration-results.txt. Exit code = failures.
 SendLevel(1)
 ahk := A_Args[1]
