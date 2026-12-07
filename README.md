@@ -52,6 +52,18 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 
 ## Status (milestone log, newest first)
 
+### M4 - Notepad integration test + placement flip (Dec 7, 2026) - pushed
+- driver/NotepadDemo: stands in for the plan-A engine in CI. Launches real
+  Notepad, types real keystrokes (SendKeys), reads the live caret via Win32
+  GetGUIThreadInfo, emits engine-contract NDJSON on stdout.
+- Shell placement: popup parks at the caret's bottom-left, stays inside the
+  working area, flips above the text line near the screen bottom so it never
+  covers what is being typed.
+- CI runs the shell with the harness and captures Notepad + popup frames.
+- Proven: both projects compile (Release, net8.0-windows). CI run pending.
+- Not proven: runner keystrokes are synthesized (SendKeys), not a physical
+  keyboard session; modern-Notepad caret read may fall back to a fixed offset.
+
 ### M3 - Cadence design system (Dec 6, 2026) - pushed
 - Tempo mascot with its real canvas animation, 7 poses (wave, plain, sleepy,
   celebrate, point, cool, chat), from the Cadence web demo bundle.

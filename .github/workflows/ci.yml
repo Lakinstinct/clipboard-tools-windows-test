@@ -14,9 +14,10 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
-      - name: Publish shell
+      - name: Publish shell and Notepad harness
         run: |
           dotnet publish shell/PromptPocket.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+          dotnet publish driver/NotepadDemo/NotepadDemo.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
           Copy-Item -Recurse ui out/ui
 
       - name: Run scripted demo and capture frames
@@ -50,6 +51,26 @@ jobs:
           }
           "events ok"
 
+      - name: Run Notepad integration test and capture frames
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:TEMP "PromptPocket\shell-events.ndjson"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          $p = Start-Process -FilePath ".\out\PromptPocket.exe" -ArgumentList '--engine', ".\out\NotepadDemo.exe" -PassThru
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          for ($i = 0; $i -lt 14; $i++) {
+            Start-Sleep -Milliseconds 700
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save("notepad_$($i.ToString('D2')).png")
+            $g.Dispose(); $bmp.Dispose()
+            if ($p.HasExited) { break }
+          }
+          $p.WaitForExit(20000)
+
       - name: Assemble demo video
         run: |
           choco install ffmpeg --no-progress -y | Select-Object -Last 1
@@ -60,5 +81,6 @@ jobs:
           name: demo-captures
           path: |
             frame_*.png
+            notepad_*.png
             promptpocket-demo.mp4
             out/PromptPocket.exe

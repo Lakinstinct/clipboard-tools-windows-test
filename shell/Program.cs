@@ -258,7 +258,7 @@ internal sealed class PopupForm : Form
             {
                 case "results":
                     if (ev.TryGetProperty("x", out var x) && ev.TryGetProperty("y", out var y))
-                        Location = new Point(x.GetInt32(), y.GetInt32());
+                        Location = PlaceNearCaret(new Point(x.GetInt32(), y.GetInt32()));
                     Size = _contentSize;
                     Visible = true;
                     Forward(ev);
@@ -268,6 +268,21 @@ internal sealed class PopupForm : Form
                 case "quit": Application.Exit(); break;
             }
         }
+    }
+
+    // Popup placement: x,y is the caret's bottom-left (physical px). Stay inside
+    // the working area; flip above the caret line when the popup would overflow
+    // the bottom of the screen, so it never covers what is being typed.
+    private Point PlaceNearCaret(Point caret)
+    {
+        var wa = Screen.FromPoint(caret).WorkingArea;
+        var w = _contentSize.Width;
+        var h = _contentSize.Height;
+        var px = Math.Min(Math.Max(caret.X, wa.Left + 4), Math.Max(wa.Left + 4, wa.Right - w - 4));
+        var py = caret.Y;
+        if (py + h > wa.Bottom - 4) py = caret.Y - h - 28; // flip above the text line
+        if (py < wa.Top + 4) py = wa.Top + 4;
+        return new Point(px, py);
     }
 
     protected override void OnResize(EventArgs e)
