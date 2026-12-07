@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+OnError((e, m) => 1)   ; never block CI on a dialog
 ; End-to-end on a real Windows desktop: Notepad + the real engine + real injected keystrokes.
 ; Usage: AutoHotkey64.exe e2e.ahk <path-to-AutoHotkey64.exe>
 ; Results in tests\e2e-results.txt. Exit code = failures.
@@ -20,7 +21,17 @@ Check(name, cond, extra := "") {
     if !cond
         failed++
 }
-LogText() => FileExist(logf) ? FileRead(logf, "UTF-8") : ""
+LogText() {
+    static last := ""
+    loop 5 {
+        try {
+            last := FileExist(logf) ? FileRead(logf, "UTF-8") : ""
+            return last
+        }
+        Sleep(20)
+    }
+    return last
+}
 WaitLog(needle, ms := 4000) {
     t := A_TickCount
     while A_TickCount - t < ms {
