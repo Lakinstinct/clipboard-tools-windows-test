@@ -14,6 +14,9 @@ Proven on GitHub's Windows runner (real Notepad, injected keys):
 Also proven in the last run (e2e 13 of 14, the 14th was a wrong log match in the test, fixed): Tab pastes and replaces the typed text, Down picks the second match, Esc dismisses without pasting.
 Note: the test driver sends keys at SendLevel 1; AutoHotkey-generated input at level 0 cannot trigger another script's hook hotkeys, which is a test-harness fact, not a real-keyboard fact.
 
+Latest CI (run 47739177831): unit 28/28, e2e 14/14 green. In the recording the popup sits below the typed line and does not cover it; the engine logs caret and popup rectangles and checks no overlap.
+Known gap: the reported caret x stayed at the line start (64) while typing in Notepad, so the popup is anchored to the line start, not the caret column. Fix pending.
+
 Not proven:
 - Popup placement relative to caret (not measured yet; plan B owns placement).
 - Real physical keyboard session, SmartScreen, password-field skip in browsers.
