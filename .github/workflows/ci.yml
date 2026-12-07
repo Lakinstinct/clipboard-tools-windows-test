@@ -18,6 +18,14 @@ jobs:
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\unit.ahk" -Wait -PassThru -NoNewWindow
           if (Test-Path tests\unit-results.txt) { Get-Content tests\unit-results.txt }
           exit $p.ExitCode
+      - name: Load bisect
+        shell: pwsh
+        run: |
+          foreach ($n in "trivial","Win","Presenter","Engine") {
+            $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "/ErrorStdOut","tests\bisect\b_$n.ahk" -PassThru -NoNewWindow -RedirectStandardOutput "b_$n.out.txt" -RedirectStandardError "b_$n.err.txt"
+            if (-not $p.WaitForExit(15000)) { Write-Host "$n HUNG"; $p.Kill() } else { Write-Host "$n exit $($p.ExitCode)" }
+            Get-Content "b_$n.out.txt","b_$n.err.txt"
+          }
       - name: Engine CLI smoke (parse check, search)
         shell: pwsh
         run: |
