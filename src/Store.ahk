@@ -34,7 +34,7 @@ class Store {
         this.db.Exec("PRAGMA synchronous=NORMAL;")
         ver := Integer(this.db.Query("PRAGMA user_version;")[1][1])
         if ver > Store.SCHEMA_VERSION
-            throw Error("notes.db was created by a newer PromptPocket (schema " ver ")")
+            throw Error("notes.db was created by a newer Clavo (schema " ver ")")
         if ver < 1
             this.CreateSchema()
         migrated := false
@@ -171,6 +171,7 @@ class Store {
 
     ; ---- search -------------------------------------------------------
     ; Candidate notes for the tokens (all tokens must occur). Scoring happens in Matcher/Ranker.
+    ; When more than `limit` notes match, the most used and most recent ones are kept.
     Candidates(tokens, limit := 500) {
         out := []
         if tokens.Length = 0 {
@@ -186,7 +187,7 @@ class Store {
             q := ""
             for t in tokens
                 q .= (q = "" ? "" : " AND ") '"' StrReplace(t, '"', '""') '"'
-            rows := this.db.Query("SELECT " Store.ColsN() " FROM notes_fts f JOIN notes n ON n.rowid=f.rowid WHERE notes_fts MATCH ? ORDER BY n.rowid LIMIT ?", [q, limit])
+            rows := this.db.Query("SELECT " Store.ColsN() " FROM notes_fts f JOIN notes n ON n.rowid=f.rowid WHERE notes_fts MATCH ? ORDER BY n.use_count DESC, n.last_used DESC, n.rowid LIMIT ?", [q, limit])
         } else {
             sql := "SELECT " Store.COLS " FROM notes WHERE "
             params := []
@@ -196,7 +197,7 @@ class Store {
                 params.Push(like, like, like)
             }
             params.Push(limit)
-            rows := this.db.Query(sql " ORDER BY rowid LIMIT ?", params)
+            rows := this.db.Query(sql " ORDER BY use_count DESC, last_used DESC, rowid LIMIT ?", params)
         }
         for r in rows
             out.Push(Store.Row(r))

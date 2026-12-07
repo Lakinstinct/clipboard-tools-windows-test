@@ -11,7 +11,7 @@
 #Include src\Win.ahk
 #Include src\Presenter.ahk
 #Include src\Engine.ahk
-; PromptPocket engine. Options:
+; Clavo engine. Options:
 ;   --data <dir>    data folder (default %APPDATA%\PromptPocket)
 ;   --headless      no native popup; emit JSON events on stdout, accept commands via WM_COPYDATA
 ;   --search <q> [--app <exe>]   print ranked JSON results and exit (no typing hooks)
@@ -50,7 +50,7 @@ ReportFatal(msg) {
     try FileAppend(msg "`n", dataDir "\engine-error.log", "UTF-8")
     try FileAppend(msg "`n", "**", "UTF-8")
     if !(nogui || headless || searchQ != "")
-        MsgBox(msg, "PromptPocket", 0x10)
+        MsgBox(msg, "Clavo", 0x10)
 }
 OnError((e, mode) => (ReportFatal("Unhandled error: " e.Message " (" e.What " line " e.Line ")"), nogui || headless ? 1 : 0))
 
@@ -64,7 +64,7 @@ try {
     nstore.Load()
     Trace("store ok")
 } catch as e {
-    MsgBox("PromptPocket could not start:`n" e.Message, "PromptPocket", 0x10)
+    MsgBox("Clavo could not start:`n" e.Message, "Clavo", 0x10)
     ExitApp(2)
 }
 
@@ -135,7 +135,10 @@ try Hotkey(cfg["pauseHotkey"], (*) => eng.SetPaused(!eng.paused))
 if !headless {
     A_TrayMenu.Delete()
     A_TrayMenu.Add("Pause / resume", (*) => eng.SetPaused(!eng.paused))
-        A_TrayMenu.Add("Quit", (*) => ExitApp())
-    A_IconTip := "PromptPocket"
+    A_TrayMenu.Add("Quit", (*) => ExitApp())
+    A_IconTip := "Clavo"
 }
+if Settings.loadError != ""
+    eng.Log(Map("event", "error", "message", "settings.json ignored, using defaults: " Settings.loadError))
+OnExit((*) => (Win.RestoreClipboard(), nstore.Close()))
 eng.Log(Map("event", "ready", "notes", nstore.count, "version", "0.1.0"))

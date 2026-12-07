@@ -6,6 +6,9 @@
 #Include ..\src\Store.ahk
 #Include ..\src\Matcher.ahk
 #Include ..\src\Ranker.ahk
+#Include ..\src\Win.ahk
+#Include ..\src\Presenter.ahk
+#Include ..\src\Engine.ahk
 ; Unit tests for the pure logic. Writes results to tests\unit-results.txt, exit code = failures.
 
 passed := 0, failed := 0, report := ""
@@ -138,6 +141,53 @@ FileDelete(dir "\settings.json")
 FileAppend('{"maxResults":99,"minChars":"x","theme":"dark"}', dir "\settings.json", "UTF-8")
 cfg := Settings.Load(dir "\settings.json")
 Check("settings clamp and fallback", cfg["maxResults"] = 10 && cfg["minChars"] = 2 && cfg["theme"] = "dark")
+
+FileDelete(dir "\settings.json")
+FileAppend('{"maxResults": 3,, broken', dir "\settings.json", "UTF-8")
+cfg := Settings.Load(dir "\settings.json")
+Check("broken settings.json falls back to defaults", cfg["maxResults"] = 5 && Settings.loadError != "" && FileExist(dir "\settings.json"))
+
+; --- engine note commands (headless manager contract) and candidate cut
+dirE := A_Temp "\pp-unit-eng-" A_TickCount
+DirCreate(dirE)
+se := Store(dirE, DLL)
+se.Open()
+ecfg := Settings.Defaults()
+ecfg["logFile"] := dirE "\events.log"
+fake := {Render: (*) => 0, Hide: (*) => 0}
+en := Engine(se, ecfg, fake)
+en.Command('{"cmd":"add-note","id":"t1","title":"Zebra","body":"stripes forever","tags":["animal"]}')
+en.Command('{"cmd":"add-note","id":"t1","body":"dup"}')
+en.Command('{"cmd":"update-note","id":"t1","body":"stripes and more"}')
+en.Command('{"cmd":"update-note","id":"nope","body":"x"}')
+en.Command('{"cmd":"list-notes"}')
+en.Command('{"cmd":"delete-note","id":"t1"}')
+en.Command('{"cmd":"delete-note","id":"t1"}')
+ev := FileRead(dirE "\events.log", "UTF-8")
+Check("add-note acked ok", InStr(ev, '"event":"note-ack","id":"t1","ok":1,"op":"add"'))
+Check("duplicate add-note acked with error", RegExMatch(ev, '"error":"duplicate note id[^}]*"event":"note-ack","id":"t1","ok":0,"op":"add"'))
+Check("update-note acked ok", InStr(ev, '"event":"note-ack","id":"t1","ok":1,"op":"update"'))
+Check("unknown update-note acked with error", RegExMatch(ev, '"error":"unknown note id[^}]*"id":"nope","ok":0,"op":"update"'))
+Check("list-notes emits notes event with the note", InStr(ev, '"event":"notes"') && InStr(ev, '"stripes and more"'))
+Check("delete-note ok then error on repeat", InStr(ev, '"id":"t1","ok":1,"op":"delete"') && InStr(ev, '"id":"t1","ok":0,"op":"delete"'))
+se.Close()
+
+dirU := A_Temp "\pp-unit-cut-" A_TickCount
+DirCreate(dirU)
+su := Store(dirU, DLL)
+su.Open()
+loop 30
+    su.Add(Map("id", "c" A_Index, "text", "common phrase " A_Index))
+su.Record("c30"), su.Record("c30")
+cand := su.Candidates(["common"], 5)
+hit := false
+for n in cand
+    if n["id"] = "c30"
+        hit := true
+Check("candidate cut keeps the most used note", cand.Length = 5 && hit)
+su.Close()
+try DirDelete(dirE, 1)
+try DirDelete(dirU, 1)
 
 try DirDelete(dir, 1)
 try DirDelete(dirM, 1)
