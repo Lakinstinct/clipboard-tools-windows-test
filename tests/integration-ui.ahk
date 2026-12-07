@@ -86,6 +86,7 @@ Sleep(1500)
 sl := FileExist(shellLog) ? FileRead(shellLog, "UTF-8") : ""
 Check("shell placed popup from engine caret x,y", InStr(sl, '"event":"placed"') > 0 && !InStr(sl, '"caret_x":-1'))
 Check("popup window visible when placed", InStr(sl, '"visible":true') > 0)
+Check("popup follows caret moves", InStr(sl, '"event":"moved"') > 0)
 
 try FileCopy(shellLog, root "\shell-events.ndjson", 1)
 FileAppend(report, root "\tests\integration-results.txt", "UTF-8")

@@ -17,15 +17,15 @@ class Win {
                 pt := Buffer(8, 0)
                 NumPut("Int", left, pt, 0), NumPut("Int", bottom, pt, 4)
                 if DllCall("ClientToScreen", "Ptr", hwndCaret, "Ptr", pt)
-                    return Map("x", NumGet(pt, 0, "Int"), "y", NumGet(pt, 4, "Int"))
+                    return Map("x", NumGet(pt, 0, "Int"), "y", NumGet(pt, 4, "Int"), "src", "gti")
             }
         }
         CoordMode("Caret", "Screen")
         if CaretGetPos(&cx, &cy)
-            return Map("x", cx, "y", cy + 18)
+            return Map("x", cx, "y", cy + 18, "src", "caretgetpos")
         CoordMode("Mouse", "Screen")
         MouseGetPos(&mx, &my)
-        return Map("x", mx, "y", my)
+        return Map("x", mx, "y", my, "src", "mouse")
     }
 
     static ActiveCtx() {

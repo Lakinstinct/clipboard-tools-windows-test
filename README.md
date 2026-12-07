@@ -135,6 +135,11 @@ soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
 - Note: the test driver sends keys at SendLevel 1; AutoHotkey-generated input
   at level 0 cannot trigger another script's hook hotkeys, a test-harness fact,
   not a real-keyboard fact.
+- Engine run 47741496925 (3b627aa): stdout is now unbuffered, one `results`
+  event per keystroke (the earlier one-keystroke lag was stdout buffering),
+  and a follow-up `caret` event re-reads the caret ~50 ms after each keystroke
+  because the target app moves its caret after the key arrives (measured x
+  moved 64 -> 96 after "DEPL"). The shell moves the popup on `caret`.
 
 ## Credits
 

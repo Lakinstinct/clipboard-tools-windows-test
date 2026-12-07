@@ -28,6 +28,7 @@ class NativePresenter {
             this.rows.Push([t, s])
         }
         this.shown := false
+        this.rect := ""
     }
 
     static Flat(s, n) {
@@ -62,6 +63,7 @@ class NativePresenter {
             py := Max(t, y - h - 30)
         this.g.Show("NoActivate x" px " y" py " w" this.w " h" h)
         this.shown := true
+        this.rect := Map("x", px, "y", py, "w", this.w, "h", h)
     }
 
     Hide() {

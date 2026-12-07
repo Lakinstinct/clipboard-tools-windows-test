@@ -312,6 +312,17 @@ internal sealed class PopupForm : Form
                     _lastResults = ev.GetRawText();
                     Forward(ev);
                     break;
+                case "caret":
+                    // The app moved its caret after the keystroke; follow it.
+                    // Items and selection are unchanged, nothing to forward.
+                    if (!_parked && ev.TryGetProperty("caretX", out var mx) && ev.TryGetProperty("caretY", out var my))
+                    {
+                        Location = PlaceNearCaret(new Point(mx.GetInt32(), my.GetInt32()));
+                        _ctx.Log(JsonSerializer.SerializeToElement(new Dictionary<string, object> {
+                            ["event"] = "moved", ["x"] = Location.X, ["y"] = Location.Y,
+                            ["caret_x"] = mx.GetInt32(), ["caret_y"] = my.GetInt32() }));
+                    }
+                    break;
                 case "hide":
                     _lastResults = null;
                     _parked = true;
