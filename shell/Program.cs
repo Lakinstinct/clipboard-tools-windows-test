@@ -1,0 +1,340 @@
+// PromptPocket popup shell.
+// Frameless, non-activating, always-on-top transparent WebView2 window.
+// Engine -> shell : NDJSON lines on the child engine's stdout (results/hide/theme/quit).
+// Shell -> engine : WM_COPYDATA to hidden window "PromptPocketEngine" (UTF-16 JSON line);
+//                   fallback: append to %TEMP%\PromptPocket\commands.ndjson.
+// UI    <-> shell : chrome.webview postMessage bridge.
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+
+namespace PromptPocket.Shell;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        var opt = Options.Parse(args);
+        Application.Run(new PopupContext(opt));
+        return 0;
+    }
+}
+
+internal sealed class Options
+{
+    public bool Demo;
+    public string? EnginePath;
+    public string EngineArgs = "--headless";
+    public string UiDir;
+    public int X = 200, Y = 200, Width = 560;
+    public string LogPath = Path.Combine(Path.GetTempPath(), "PromptPocket", "shell-events.ndjson");
+
+    public static Options Parse(string[] args)
+    {
+        var o = new Options { UiDir = DefaultUiDir() };
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--demo": o.Demo = true; break;
+                case "--engine": o.EnginePath = args[++i]; break;
+                case "--engine-args": o.EngineArgs = args[++i]; break;
+                case "--ui": o.UiDir = Path.GetFullPath(args[++i]); break;
+                case "--pos": o.X = int.Parse(args[++i]); o.Y = int.Parse(args[++i]); break;
+                case "--width": o.Width = int.Parse(args[++i]); break;
+                case "--log": o.LogPath = args[++i]; break;
+            }
+        }
+        return o;
+    }
+
+    private static string DefaultUiDir() =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "ui"));
+}
+
+internal sealed class PopupContext : ApplicationContext
+{
+    private readonly Options _opt;
+    private readonly PopupForm _form;
+    private Process? _engine;
+    private readonly object _writeLock = new();
+
+    public PopupContext(Options opt)
+    {
+        _opt = opt;
+        Directory.CreateDirectory(Path.GetDirectoryName(opt.LogPath)!);
+        _form = new PopupForm(opt, this);
+        // Park offscreen at 1x1 instead of hiding: WebView2 throttles rendering
+        // (rAF, size events) in a hidden window, which broke CI. Offscreen keeps
+        // the page fully alive while nothing shows over the user's work.
+        if (opt.Demo) StartDemo(); else StartEngine();
+    }
+
+    internal void Log(JsonElement ev)
+    {
+        var line = ev.GetRawText();
+        lock (_writeLock)
+        {
+            try { Console.Out.WriteLine(line); Console.Out.Flush(); } catch { }
+            File.AppendAllText(_opt.LogPath, line + "\n");
+        }
+    }
+
+    private void StartEngine()
+    {
+        var path = _opt.EnginePath ?? Path.Combine(AppContext.BaseDirectory, "PromptPocketEngine.exe");
+        if (!File.Exists(path))
+        {
+            Log(JsonSerializer.SerializeToElement(new Dictionary<string, string> { ["event"] = "shell_error", ["detail"] = "engine not found: " + path }));
+            ExitThread();
+            return;
+        }
+        _engine = new Process
+        {
+            StartInfo = new ProcessStartInfo(path, _opt.EngineArgs)
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8
+            },
+            EnableRaisingEvents = true
+        };
+        _engine.Exited += (_, _) => _form.BeginInvoke((MethodInvoker)(() => ExitThread()));
+        _engine.Start();
+        _ = Task.Run(async () =>
+        {
+            string? line;
+            while ((line = await _engine.StandardOutput.ReadLineAsync()) != null)
+                _form.BeginInvoke((MethodInvoker)(() => _form.HandleEngineLine(line)));
+        });
+    }
+
+    internal void SendToEngine(JsonElement ev)
+    {
+        // Engine contract: UI-originated messages arrive as {"cmd": ...}.
+        var kind = ev.GetProperty("event").GetString();
+        var payload = kind switch
+        {
+            "ready" => "{\"cmd\":\"ready\"}",
+            "pick" => "{\"cmd\":\"pick\",\"id\":\"" + ev.GetProperty("id").GetString() + "\"}",
+            "nav" => "{\"cmd\":\"nav\",\"index\":" + ev.GetProperty("index").GetInt32() + "}",
+            "close" => "{\"cmd\":\"close\"}",
+            _ => ev.GetRawText()
+        };
+        // WM_COPYDATA to the engine's hidden window; fallback: command file.
+        var hwnd = NativeMethods.FindWindow(null, "PromptPocketEngine");
+        if (hwnd != IntPtr.Zero)
+        {
+            var bytes = (payload.Length + 1) * 2;
+            var ptr = Marshal.StringToHGlobalUni(payload);
+            try
+            {
+                var cds = new NativeMethods.COPYDATASTRUCT { dwData = IntPtr.Zero, cbData = bytes, lpData = ptr };
+                NativeMethods.SendMessage(hwnd, NativeMethods.WM_COPYDATA, _form.Handle, ref cds);
+            }
+            finally { Marshal.FreeHGlobal(ptr); }
+        }
+        else
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "PromptPocket");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "commands.ndjson"), ev.GetRawText() + "\n");
+        }
+    }
+
+    protected override void OnMainFormClosed(object? sender, EventArgs e)
+    {
+        try { if (_engine is { HasExited: false }) _engine.Kill(); } catch { }
+        base.OnMainFormClosed(sender, e);
+    }
+
+    // ---- demo: scripted engine session so CI can screenshot a real run ----
+    private void StartDemo()
+    {
+        var itemsAll = new[]
+        {
+            new { id = "s1", title = "git amend last commit", body = "git commit --amend --no-edit", tags = new[] { "git", "shell" }, apps = new[] { "WindowsTerminal", "Code" }, score = 0.98 },
+            new { id = "s2", title = "GitHub PR reply - change request", body = "Thanks for the PR. Two changes before merge: ...", tags = new[] { "github", "reply" }, apps = new[] { "chrome" }, score = 0.91 },
+            new { id = "s3", title = "Meeting notes template", body = "Attendees: / Decisions: / Actions:", tags = new[] { "notes" }, apps = Array.Empty<string>(), score = 0.87 },
+            new { id = "s4", title = "https://lakshandevlang.pages.dev/addons/palettes/", body = "DevLang palettes page", tags = new[] { "link", "design" }, apps = new[] { "chrome" }, score = 0.84 },
+            new { id = "s5", title = "Image gen prompt - product shot", body = "Studio product photo, soft key light, warm white backdrop...", tags = new[] { "prompt", "image" }, apps = Array.Empty<string>(), score = 0.81 }
+        };
+        var itemsGit = new[] { itemsAll[0], itemsAll[1] };
+        var seq = new (int ms, string json)[]
+        {
+            (1500, JsonSerializer.Serialize(new { @event = "results", query = "", selected = 1, x = 120, y = 140, items = itemsAll })),
+            (6000, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 1, x = 120, y = 140, items = itemsGit })),
+            (8000, JsonSerializer.Serialize(new { @event = "results", query = "git", selected = 2, x = 120, y = 140, items = itemsGit })),
+            (9500, JsonSerializer.Serialize(new { @event = "hide" })),
+            (11000, JsonSerializer.Serialize(new { @event = "quit" }))
+        };
+        var t = new System.Windows.Forms.Timer { Interval = 100 };
+        var started = Environment.TickCount;
+        var next = 0;
+        t.Tick += (_, _) =>
+        {
+            while (next < seq.Length && Environment.TickCount - started >= seq[next].ms)
+            {
+                _form.HandleEngineLine(seq[next].json);
+                next++;
+            }
+            if (next >= seq.Length) { t.Stop(); }
+        };
+        t.Start();
+    }
+}
+
+internal sealed class PopupForm : Form
+{
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const int WS_EX_TOPMOST = 0x00000008;
+    private const int WS_EX_NOACTIVATE = 0x08000000;
+
+    private readonly Options _opt;
+    private readonly PopupContext _ctx;
+    private CoreWebView2Controller? _ctl;
+    private bool _coreReady;
+    private bool _parked;
+    private readonly System.Collections.Generic.List<string> _pending = new();
+    private Size _contentSize = new(600, 220);
+
+    public PopupForm(Options opt, PopupContext ctx)
+    {
+        _opt = opt; _ctx = ctx;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        _parked = true;
+        BackColor = Color.Magenta;          // punched out by TransparencyKey
+        TransparencyKey = Color.Magenta;
+        Location = new Point(-32000, -32000);
+        Size = new Size(8, 8);
+        _ = InitAsync();
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
+            return cp;
+        }
+    }
+    protected override bool ShowWithoutActivation => true;
+
+    private async Task InitAsync()
+    {
+        var env = await CoreWebView2Environment.CreateAsync();
+        _ctl = await env.CreateCoreWebView2ControllerAsync(Handle);
+        _ctl.DefaultBackgroundColor = Color.Transparent;
+        _ctl.Bounds = ClientRectangle;
+        var core = _ctl.CoreWebView2;
+        core.SetVirtualHostNameToFolderMapping("promptpocket.local", _opt.UiDir,
+            CoreWebView2HostResourceAccessKind.Allow);
+        core.WebMessageReceived += (_, e) =>
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            var ev = doc.RootElement;
+            var kind = ev.GetProperty("event").GetString();
+            _ctx.Log(ev.Clone());
+            if (kind == "size" && ev.TryGetProperty("w", out var w) && ev.TryGetProperty("h", out var h))
+            {
+                _contentSize = new Size(w.GetInt32(), h.GetInt32());
+                Size = _contentSize;
+            }
+            else
+            {
+                _ctx.SendToEngine(ev.Clone());
+            }
+        };
+        core.Navigate("https://promptpocket.local/index.html");
+        _coreReady = true;
+        lock (_pending)
+        {
+            foreach (var line in _pending) HandleEngineLine(line);
+            _pending.Clear();
+        }
+    }
+
+    internal void HandleEngineLine(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        if (!_coreReady) { lock (_pending) { _pending.Add(line); } return; }
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(line); } catch { return; }
+        using (doc)
+        {
+            var ev = doc.RootElement;
+            var kind = ev.GetProperty("event").GetString();
+            switch (kind)
+            {
+                case "results":
+                    Size = _contentSize;
+                    if (ev.TryGetProperty("x", out var x) && ev.TryGetProperty("y", out var y))
+                        Location = PlaceNearCaret(new Point(x.GetInt32(), y.GetInt32()));
+                    _parked = false;
+                    Forward(ev);
+                    break;
+                case "hide":
+                    _parked = true;
+                    Location = new Point(-32000, -32000);
+                    Forward(ev);
+                    break;
+                case "theme": Forward(ev); break;
+                case "quit": Application.Exit(); break;
+            }
+        }
+    }
+
+    // Popup placement: x,y is the caret's bottom-left (physical px). Stay inside
+    // the working area; flip above the caret line when the popup would overflow
+    // the bottom of the screen, so it never covers what is being typed.
+    private Point PlaceNearCaret(Point caret)
+    {
+        var wa = Screen.FromPoint(caret).WorkingArea;
+        var w = _contentSize.Width;
+        var h = _contentSize.Height;
+        var px = Math.Min(Math.Max(caret.X, wa.Left + 4), Math.Max(wa.Left + 4, wa.Right - w - 4));
+        var py = caret.Y;
+        if (py + h > wa.Bottom - 4) py = caret.Y - h - 28; // flip above the text line
+        if (py < wa.Top + 4) py = wa.Top + 4;
+        return new Point(px, py);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (_ctl != null) _ctl.Bounds = ClientRectangle;
+    }
+
+    private void Forward(JsonElement ev) =>
+        _ctl?.CoreWebView2?.PostWebMessageAsJson(ev.GetRawText());
+}
+
+internal static class NativeMethods
+{
+    public const uint WM_COPYDATA = 0x004A;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct COPYDATASTRUCT
+    {
+        public IntPtr dwData;
+        public int cbData;
+        public IntPtr lpData;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr FindWindow(string? lpClassName, string lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, ref COPYDATASTRUCT lParam);
+}

@@ -1,2 +1,9 @@
-tests/*-results.txt
+bin/
+obj/
+out/
+ahk/
+ahk.zip
+frame_*.png
+notepad_*.png
+int_*.png
 *.mp4

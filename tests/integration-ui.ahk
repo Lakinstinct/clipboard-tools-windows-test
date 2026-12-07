@@ -1,0 +1,80 @@
+#Requires AutoHotkey v2.0
+#SingleInstance Force
+OnError((e, m) => 1)   ; never block CI on a dialog
+; Integration: real engine (plan A) + WebView2 shell popup (plan B), Notepad, injected keys.
+; Usage: AutoHotkey64.exe tests\integration-ui.ahk <ahk.exe> <PromptPocket.exe>
+; Results in tests\integration-results.txt. Exit code = failures.
+SendLevel(1)
+ahk := A_Args[1]
+shell := A_Args[2]
+root := A_ScriptDir "\.."
+data := A_Temp "\pp-int"
+try DirDelete(data, 1)
+DirCreate(data)
+FileCopy(root "\sample\e2e-notes.json", data "\notes.json")
+logf := data "\events.log"
+FileAppend('{"logFile":"' StrReplace(logf, "\", "\\") '","clipboardRestoreMs":400}', data "\settings.json", "UTF-8")
+
+report := "", failed := 0
+Check(name, cond, extra := "") {
+    global report, failed
+    report .= (cond ? "PASS " : "FAIL ") name (extra != "" ? "  [" extra "]" : "") "`n"
+    if !cond
+        failed++
+}
+LogText() {
+    static last := ""
+    loop 5 {
+        try {
+            last := FileExist(logf) ? FileRead(logf, "UTF-8") : ""
+            return last
+        }
+        Sleep(20)
+    }
+    return last
+}
+WaitLog(needle, ms := 4000) {
+    t := A_TickCount
+    while A_TickCount - t < ms {
+        if InStr(LogText(), needle)
+            return true
+        Sleep(50)
+    }
+    return false
+}
+NotepadText() {
+    try return ControlGetText("Edit1", "ahk_exe notepad.exe")
+    try return ControlGetText("RichEditD2DPT1", "ahk_exe notepad.exe")
+    return ""
+}
+
+cmdline := '"' shell '" --engine "' ahk '" --engine-args "' root '\PromptPocket.ahk --headless --data ' data '"'
+Run(cmdline, , , &shellPid)
+Check("engine ready through shell", WaitLog('"event":"ready"', 15000))
+
+Run("notepad.exe")
+WinWait("ahk_exe notepad.exe", , 10)
+WinActivate("ahk_exe notepad.exe")
+WinMove(60, 60, 720, 420, "ahk_exe notepad.exe")
+Sleep(600)
+
+Send("depl")
+Check("results with caret x,y", WaitLog('"event":"results"', 8000) && WaitLog('"x":', 2000))
+Sleep(2200)                       ; leave the popup up for the screen capture
+Send("{Tab}")                     ; engine pastes the top match (Deploy command)
+Sleep(900)
+txt := NotepadText()
+Check("tab pastes top match", InStr(txt, "npm run deploy") > 0, SubStr(txt, 1, 40))
+
+Send("^a{Delete}")
+Sleep(400)
+Send("alp")                       ; second popup for the capture, then dismiss
+Check("second results", WaitLog('Alpha', 6000))
+Sleep(2200)
+Send("{Esc}")
+Check("esc hides popup", WaitLog('"event":"hide"', 4000))
+
+FileAppend(report, root "\tests\integration-results.txt", "UTF-8")
+try ProcessClose("notepad.exe")
+try ProcessClose(shellPid)
+ExitApp(failed)

@@ -1,22 +1,132 @@
-# PromptPocket engine (plan A)
+# PromptPocket
 
-Floating clipboard for Windows, AutoHotkey v2 (free). As you type, a popup under the caret shows matching notes; Tab pastes, arrows pick, Esc closes. Work in progress, branch `plan-a-engine`.
+A floating snippet popup for Windows. Type anywhere; a rounded card follows the
+caret with your matching notes, links and prompts; Tab pastes the top match.
+
+Two parts, built in parallel and merged on branch `plan-ab`:
+
+| Part | Tech | Owns |
+| --- | --- | --- |
+| Engine (plan A) | AutoHotkey v2 | keyboard, caret tracking, matching, per-app rules, clipboard save/restore, paste |
+| Popup UI + shell (plan B) | HTML/CSS/JS in a C# WinForms + WebView2 shell | rendering, window, theme |
+
+The contract between them is [docs/INTERFACE.md](docs/INTERFACE.md): NDJSON on
+the engine's stdout one way, `WM_COPYDATA` to the hidden engine window the
+other. Free tools only.
 
 ## Layout
-`PromptPocket.ahk` entry, `src/` modules, `tests/` unit + end-to-end (Notepad, real keys), `docs/INTERFACE.md` UI contract (headless events + WM_COPYDATA commands), `sample/` test notes.
 
-## Status (updated at each milestone)
-Proven on GitHub's Windows runner (real Notepad, injected keys):
-- Unit tests: 28 of 28 pass (JSON, store validation, match anywhere/case-insensitive, per-app rules, usage ranking, settings).
-- Engine starts, popup trigger fires while typing in Notepad, clipboard restored after paste, pause/resume hotkey works, no popup when nothing matches.
-- Screen recording is produced (artifact `results`, e2e.mp4).
+- `PromptPocket.ahk`, `src/` - engine entry and modules
+- `ui/` - popup web UI (Cadence design language, system light/dark, no network)
+- `shell/` - `PromptPocket.exe`: frameless, non-activating, always-on-top
+  transparent WebView2 window that hosts `ui/` and bridges the engine
+- `sample/` - test notes (trigger words "depl", "alpha")
+- `tests/` - engine unit tests, engine end-to-end (Notepad, real keys),
+  shell+engine integration test
+- `driver/` - NotepadDemo harness (stands in for the engine when testing the
+  shell alone)
+- `docs/` - interface contract
+- `.github/workflows/` - one lean Windows CI job
 
-Also proven in the last run (e2e 13 of 14, the 14th was a wrong log match in the test, fixed): Tab pastes and replaces the typed text, Down picks the second match, Esc dismisses without pasting.
-Note: the test driver sends keys at SendLevel 1; AutoHotkey-generated input at level 0 cannot trigger another script's hook hotkeys, which is a test-harness fact, not a real-keyboard fact.
+## Build
 
-Not proven:
-- Popup placement relative to caret (not measured yet; plan B owns placement).
-- Real physical keyboard session, SmartScreen, password-field skip in browsers.
+```
+dotnet publish shell/PromptPocket.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
+xcopy ui out\ui /E /I
+```
+
+Requires .NET 8 SDK and the WebView2 runtime (preinstalled on Windows 10/11).
 
 ## Run
-`AutoHotkey64.exe PromptPocket.ahk` (data in `%APPDATA%\PromptPocket`: notes.json, settings.json, usage.json).
+
+```
+PromptPocket.exe --engine path\to\AutoHotkey64.exe --engine-args "PromptPocket.ahk --headless --data <dir>"
+PromptPocket.exe --demo      # scripted demo, no engine
+```
+
+Engine alone: `AutoHotkey64.exe PromptPocket.ahk` (data in `%APPDATA%\PromptPocket`:
+notes.json, settings.json, usage.json).
+
+## Test
+
+CI builds the shell and runs everything on `windows-latest` in one job:
+engine unit tests, then the integration test (`tests/integration-ui.ahk`):
+real Notepad, the real engine driving the real shell popup, typed trigger
+"depl", Tab paste asserted in Notepad, Esc dismiss, screen frames uploaded as
+artifacts.
+
+## Design
+
+Cadence design language (tokens from the Cadence UI demo): warm neutrals,
+orange brand accent (#C4421B light / #FF7A4D dark), 24px card radius, layered
+soft shadows, Inter/Nunito/Geist Mono stacks. Light/dark follows the system.
+
+## Status (milestone log, newest first)
+
+### M5 - Plan A + Plan B merge (Dec 7, 2026) - pushed
+- Branch `plan-ab` merges the engine (plan-a-engine) and the popup UI + shell
+  (plan-b-ui). Shell adapted to the authoritative engine contract: UI-to-engine
+  messages use `{"cmd":...}`; the shell launches the engine as its child via
+  `--engine`/`--engine-args` and kills it on exit.
+- One lean CI job: engine unit tests + shell publish + integration test with
+  real Notepad and the real engine, frames uploaded.
+- Proven: pending this branch's first CI run.
+- Not proven: real physical keyboard session on a real PC; SmartScreen;
+  password-field skip in browsers.
+
+### M4 - Notepad integration test + placement flip (Dec 7, 2026) - pushed
+- driver/NotepadDemo: stands in for the plan-A engine in CI. Launches real
+  Notepad, types real keystrokes (SendKeys), reads the live caret via Win32
+  GetGUIThreadInfo, emits engine-contract NDJSON on stdout.
+- Shell placement: popup parks at the caret's bottom-left, stays inside the
+  working area, flips above the text line near the screen bottom so it never
+  covers what is being typed.
+- CI runs the shell with the harness and captures Notepad + popup frames.
+- Proven (CI run 47736865713, green): real Notepad on the runner, "git" typed
+  by real keystrokes, status bar shows Ln 1 Col 4; live caret read worked;
+  popup rendered below the text line, over Notepad but not covering the typed
+  text; frames notepad_*.png in the run artifacts.
+- Not proven: runner keystrokes are synthesized (SendKeys), not a physical
+  keyboard session - that proof still needs a real PC.
+
+### M3 - Cadence design system (Dec 6, 2026) - pushed
+- Tempo mascot with its real canvas animation, 7 poses (wave, plain, sleepy,
+  celebrate, point, cool, chat), from the Cadence web demo bundle.
+- Waving Tempo on the full-list view, sleeping Tempo in the empty state.
+- Inter / Nunito / Geist Mono bundled as local woff2; Cadence 150ms motion on
+  rows/chips; NOTICE with licenses (Cadence Apache-2.0, React MIT, fonts OFL,
+  Lucide ISC).
+- Proven: rendered + pixel-verified in headless Chromium, light and dark;
+  animation verified by frame diff; all 7 poses render.
+- Not proven: inside the real WebView2 shell on Windows.
+
+### M2 - WebView2 shell + contract + CI (Dec 6, 2026) - pushed
+- shell/: C# WinForms + WebView2, frameless non-activating topmost transparent
+  window, per-monitor DPI aware; NDJSON from engine stdout, WM_COPYDATA back;
+  --demo scripted session for CI.
+- Proven: compiles clean (dotnet build Release, net8.0-windows).
+- Not proven at the time: exe never run on Windows (covered by M4).
+
+### M1 - Popup web UI (Dec 6, 2026) - pushed
+- ui/: Cadence tokens, search field, rows with icon/title/body/tag chips,
+  selection highlight, match highlight, empty state, footer hints, system
+  light/dark, no network requests.
+- Proven: rendered and visually verified in headless Chromium.
+
+### Engine milestones (plan-a-engine branch)
+- Unit tests: 28 of 28 pass (JSON, store validation, match
+  anywhere/case-insensitive, per-app rules, usage ranking, settings).
+- Engine end-to-end proven on GitHub's Windows runner (real Notepad, injected
+  keys): popup trigger fires while typing, clipboard restored after paste,
+  pause/resume hotkey works, no popup when nothing matches. Tab pastes and
+  replaces the typed text, Down picks the second match, Esc dismisses without
+  pasting (e2e 14 of 14 after a wrong log match in the test was fixed).
+- Note: the test driver sends keys at SendLevel 1; AutoHotkey-generated input
+  at level 0 cannot trigger another script's hook hotkeys, a test-harness fact,
+  not a real-keyboard fact.
+
+## Credits
+
+Tempo mascot and the Cadence design language come from
+[Cadence](https://github.com/ashwingopalsamy/Cadence) (Apache-2.0). Fonts:
+Inter, Nunito, Geist Mono (all OFL). Icons: Lucide (ISC). See NOTICE.
