@@ -33,7 +33,7 @@ jobs:
           dotnet publish shell/PromptPocket.Shell.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
           Copy-Item -Recurse ui out/ui
 
-      - name: Integration: real engine + shell popup + Notepad
+      - name: "Integration - real engine + shell popup + Notepad"
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "$PWD\ahk\AutoHotkey64.exe" -ArgumentList "tests\integration-ui.ahk","$PWD\ahk\AutoHotkey64.exe","$PWD\out\PromptPocket.exe" -PassThru
