@@ -18,6 +18,18 @@ Use `DetectHiddenWindows`-equivalent: FindWindow(NULL, "PromptPocketEngine") wor
 - `{"cmd":"ready"}`, `{"cmd":"pick","id":"..."}` (mouse click), `{"cmd":"nav","index":2}` (1-based), `{"cmd":"close"}`
 - `{"cmd":"pause"}`, `{"cmd":"resume"}`, `{"cmd":"reload"}`, `{"cmd":"quit"}`
 
+## Notes storage (v0.2, SQLite) and manager commands
+The engine owns `notes.db` (SQLite 3.46, WAL, FTS5 trigram index; `lib/sqlite3.dll`). The UI never opens the file.
+First start: if `notes.json` exists it is imported (same validation as before) and renamed `notes.json.migrated`; `usage.json` likewise (`usage.json.migrated`). Nothing is deleted. With neither file, three sample notes are created.
+Commands (WM_COPYDATA, same as above). Fields: `title`, `body` (alias `text`), `tags[]`, `apps[]`; `id` optional on add (engine generates).
+- `{"cmd":"list-notes"}` -> `{"event":"notes","items":[{"id","title","body","tags":[],"apps":[],"uses":N,"last_used":"yyyyMMddHHmmss"|""}]}` (all notes, sorted by title then id)
+- `{"cmd":"add-note","title":"..","body":"..","tags":[..],"apps":[..]}`
+- `{"cmd":"update-note","id":"..", ...any of title/body/tags/apps}`
+- `{"cmd":"delete-note","id":".."}` (hard delete; only send on an explicit user action)
+- Each write answers `{"event":"note-ack","op":"add|update|delete","ok":1|0,"id":"..","error":".."}`; on ok=1 the engine also emits a fresh `notes` event. `ok` is a number (1/0).
+- Errors: empty body, unknown id, duplicate id -> ok 0 with `error`.
+- `reload` is now a no-op that re-emits `reloaded` (the DB is the single source of truth).
+
 ## Rules for the UI window
 Non-activating (WS_EX_NOACTIVATE, TOOLWINDOW, TOPMOST). Focus must stay in the target app.
 Keys (Tab/Shift+Tab accept, Up/Down, Esc) are handled by the engine, not the UI.
