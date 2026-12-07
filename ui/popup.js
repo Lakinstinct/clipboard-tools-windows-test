@@ -86,10 +86,10 @@
   }
 
   function reportSize() {
-    requestAnimationFrame(function () {
-      var stage = document.querySelector('.pp-stage');
-      emit({ event: 'size', w: Math.ceil(stage.offsetWidth), h: Math.ceil(stage.offsetHeight) });
-    });
+    // Synchronous layout read: rAF is throttled when the window is parked
+    // offscreen, which silently dropped size events. offset* forces layout.
+    var stage = document.querySelector('.pp-stage');
+    emit({ event: 'size', w: Math.ceil(stage.offsetWidth), h: Math.ceil(stage.offsetHeight) });
   }
 
   /* ---------- engine commands ---------- */
