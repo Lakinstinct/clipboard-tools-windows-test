@@ -153,7 +153,7 @@ while A_TickCount - t0 < 1500 {
     Sleep(30)
 }
 Check("headless stdout has results for the LAST keystroke ('alp') within 1.5 s", ok, ok ? "after " (A_TickCount - t0) " ms" : SubStr(HeadlessOut(hout), -300))
-Check("headless: one results event per keystroke", StrSplit(HeadlessOut(hout), '"event":"results"').Length - 1 >= 3)
+Check("headless: one results event per keystroke (al, alp)", StrSplit(HeadlessOut(hout), '"event":"results"').Length - 1 = 2, StrSplit(HeadlessOut(hout), '"event":"results"').Length - 1)
 try RunWait("taskkill /F /T /PID " hpid, , "Hide")
 FileAppend("failed=" failed "`n" report, A_ScriptDir "\e2e-results.txt", "UTF-8")
 try ProcessClose("notepad.exe")

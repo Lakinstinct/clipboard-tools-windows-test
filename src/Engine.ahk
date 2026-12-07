@@ -123,7 +123,7 @@ class Engine {
             this.ui.query := q
         this.ui.Render(this.items, this.sel, pos["x"], pos["y"])
         ev := Map("event", "show", "query", q, "selected", this.sel, "top", this.items[1]["id"], "count", this.items.Length,
-            "caretX", pos["x"], "caretY", pos["y"])
+            "caretX", pos["x"], "caretY", pos["y"], "caretSrc", pos["src"])
         if this.ui.HasOwnProp("rect") && IsObject(this.ui.rect) {
             r := this.ui.rect
             ev["popX"] := r["x"], ev["popY"] := r["y"], ev["popW"] := r["w"], ev["popH"] := r["h"]
