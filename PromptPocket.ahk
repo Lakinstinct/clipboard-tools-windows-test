@@ -1,6 +1,7 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
 #Warn All, StdOut
+#Warn LocalSameAsGlobal, Off
 #Include src\Json.ahk
 #Include src\Settings.ahk
 #Include src\Store.ahk
@@ -57,9 +58,9 @@ try {
     cfg := Settings.Load(dataDir "\settings.json")
     if headless
         cfg["headless"] := 1
-    store := Store(dataDir)
+    nstore := Store(dataDir)
     Trace("settings ok")
-    store.Load()
+    nstore.Load()
     Trace("store ok")
 } catch as e {
     MsgBox("PromptPocket could not start:`n" e.Message, "PromptPocket", 0x10)
@@ -68,22 +69,22 @@ try {
 
 Trace("after init")
 if searchQ != "" {
-    r := Ranker.Rank(store, searchQ, Map("exe", appExe, "title", appExe), cfg["maxResults"])
+    r := Ranker.Rank(nstore, searchQ, Map("exe", appExe, "title", appExe), cfg["maxResults"])
     FileAppend(Json.Stringify(r, "", "") "`n", "*", "UTF-8-RAW")
     ExitApp(0)
 }
 
 presenter := headless ? HeadlessPresenter((ev) => Engine.Stdout(Json.Stringify(ev, "", ""))) : NativePresenter(cfg)
-engine := Engine(store, cfg, presenter)
+eng := Engine(nstore, cfg, presenter)
 
 ; hidden window that receives UI commands (title "PromptPocketEngine")
 cmdWin := Gui(, "PromptPocketEngine")
 OnMessage(0x4A, OnCopyData)
 OnCopyData(wParam, lParam, msg, hwnd) {
-    global engine
+    global eng
     if hwnd != cmdWin.Hwnd
         return 0
-    engine.Command(StrGet(NumGet(lParam, 2 * A_PtrSize, "Ptr"), "UTF-16"))
+    eng.Command(StrGet(NumGet(lParam, 2 * A_PtrSize, "Ptr"), "UTF-16"))
     return 1
 }
 
@@ -91,51 +92,51 @@ OnCopyData(wParam, lParam, msg, hwnd) {
 ih := InputHook("V")
 ih.NotifyNonText := true
 ih.KeyOpt("{All}", "N")
-ih.OnChar := (h, c) => engine.OnChar(c)
+ih.OnChar := (h, c) => eng.OnChar(c)
 ih.OnKeyDown := OnKey
 ih.OnEnd := (*) => ih.Start()
 ih.Start()
 
 OnKey(h, vk, sc) {
-    global engine
+    global eng
     if vk = 0x08 {
-        engine.OnBackspace()
+        eng.OnBackspace()
         return
     }
     ; modifiers alone, shift, Tab, arrows while popup visible are handled elsewhere
     if vk = 0x10 || vk = 0xA0 || vk = 0xA1 || vk = 0x11 || vk = 0xA2 || vk = 0xA3 || vk = 0x12 || vk = 0xA4 || vk = 0xA5 || vk = 0x14
         return
-    if (vk = 0x09 || vk = 0x26 || vk = 0x28) && engine.visible
+    if (vk = 0x09 || vk = 0x26 || vk = 0x28) && eng.visible
         return
     if vk = 0x20 || (vk >= 0x30 && vk <= 0x5A) || (vk >= 0x60 && vk <= 0x6F) || (vk >= 0xBA && vk <= 0xE2) {
         if GetKeyState("Ctrl") || GetKeyState("Alt") || GetKeyState("LWin") || GetKeyState("RWin")
-            engine.Reset()
+            eng.Reset()
         return                                  ; text keys arrive through OnChar
     }
-    engine.Reset()                              ; Enter, Esc, Home/End, Delete, F-keys, ...
+    eng.Reset()                              ; Enter, Esc, Home/End, Delete, F-keys, ...
 }
 
-~LButton:: engine.Reset()
-~RButton:: engine.Reset()
+Hotkey("~LButton", (*) => eng.Reset())   ; Hotkey() keeps the auto-execute section running
+Hotkey("~RButton", (*) => eng.Reset())
 
-HotIf((*) => engine.visible)
-Hotkey("$Tab", (*) => engine.Accept())
-Hotkey("$+Tab", (*) => engine.Accept())
-Hotkey("$Down", (*) => engine.Move(1))
-Hotkey("$Up", (*) => engine.Move(-1))
-Hotkey("$Esc", (*) => engine.Dismiss())
+HotIf((*) => eng.visible)
+Hotkey("$Tab", (*) => eng.Accept())
+Hotkey("$+Tab", (*) => eng.Accept())
+Hotkey("$Down", (*) => eng.Move(1))
+Hotkey("$Up", (*) => eng.Move(-1))
+Hotkey("$Esc", (*) => eng.Dismiss())
 HotIf()
 
-try Hotkey(cfg["pauseHotkey"], (*) => engine.SetPaused(!engine.paused))
+try Hotkey(cfg["pauseHotkey"], (*) => eng.SetPaused(!eng.paused))
 
-SetTimer(() => (store.Changed() ? engine.Reload() : 0), 2000)
+SetTimer(() => (nstore.Changed() ? eng.Reload() : 0), 2000)
 
 if !headless {
     A_TrayMenu.Delete()
-    A_TrayMenu.Add("Pause / resume", (*) => engine.SetPaused(!engine.paused))
-    A_TrayMenu.Add("Open notes", (*) => Run('notepad.exe "' store.notesPath '"'))
-    A_TrayMenu.Add("Reload notes", (*) => engine.Reload())
+    A_TrayMenu.Add("Pause / resume", (*) => eng.SetPaused(!eng.paused))
+    A_TrayMenu.Add("Open notes", (*) => Run('notepad.exe "' nstore.notesPath '"'))
+    A_TrayMenu.Add("Reload notes", (*) => eng.Reload())
     A_TrayMenu.Add("Quit", (*) => ExitApp())
     A_IconTip := "PromptPocket"
 }
-engine.Log(Map("event", "ready", "notes", store.notes.Length, "version", "0.1.0"))
+eng.Log(Map("event", "ready", "notes", nstore.notes.Length, "version", "0.1.0"))
